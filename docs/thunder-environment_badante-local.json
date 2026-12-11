@@ -1,0 +1,18 @@
+{
+  "_id": "de9382e4-b397-4214-8c3e-7cf560ce46f1",
+  "name": "Badante local",
+  "default": false,
+  "sortNum": 10000,
+  "created": "2026-12-07T12:00:00.000Z",
+  "modified": "2026-12-07T12:00:00.000Z",
+  "data": [
+    {
+      "name": "url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "name": "token",
+      "value": ""
+    }
+  ]
+}

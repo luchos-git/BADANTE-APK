@@ -1,0 +1,50 @@
+# Dependencias y compilados
+node_modules/
+backend/node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+
+# Variables de entorno: claves, contraseñas, direcciones del servidor y de la base
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Credenciales y firmas (EAS las guarda en su nube; nunca al repositorio)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+
+# Datos reales: planillas, CV, copias de la base
+*.xlsx
+*.xls
+*.csv
+*.sql.gz
+backups/
+backend/BDD/respaldos/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+services/visorLibrerias.js

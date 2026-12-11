@@ -1,0 +1,31 @@
+{
+  "name": "badante-admin-api",
+  "version": "1.0.0",
+  "description": "Badante Admin: API Express + MySQL (Clever Cloud) que guarda y sincroniza cuidadores, pacientes, familias, guardias y pagos.",
+  "main": "index.js",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "db:instalar": "node scripts/instalar_bd.js",
+    "db:datos-prueba": "node scripts/instalar_bd.js --con-datos-prueba",
+    "db:archivos-clever": "node scripts/archivos_clever.js",
+    "importar-planilla": "node scripts/importar_planilla.js",
+    "test": "node --test --test-concurrency=1 tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "mysql2": "^3.15.0"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

@@ -1,0 +1,87 @@
+// explicación del archivo: archivo principal de la app: conecta los datos, la navegación y las pantallas
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { DatosProvider, useDatos } from './context/DatosContext';
+import { colores } from './components/tema';
+import { alTocarAviso } from './services/avisos.js';
+
+import InicioScreen from './screens/InicioScreen';
+import CuidadoresScreen from './screens/CuidadoresScreen';
+import CuidadorScreen from './screens/CuidadorScreen';
+import PacientesScreen from './screens/PacientesScreen';
+import PacienteScreen from './screens/PacienteScreen';
+import LlamadaScreen from './screens/LlamadaScreen';
+import FamiliasScreen from './screens/FamiliasScreen';
+import FamiliaScreen from './screens/FamiliaScreen';
+import PagosScreen from './screens/PagosScreen';
+import GuardiaScreen from './screens/GuardiaScreen';
+import PagoScreen from './screens/PagoScreen';
+import InformesScreen from './screens/InformesScreen';
+import InformeScreen from './screens/InformeScreen';
+import ConfiguracionScreen from './screens/ConfiguracionScreen';
+import DocumentoScreen from './screens/DocumentoScreen';
+
+const Pila = createNativeStackNavigator();
+const navegacion = createNavigationContainerRef();
+
+function Rutas() {
+  const { listo, errorInicio } = useDatos();
+
+  // Tocar un aviso de pagos abre la pantalla Pagos.
+  useEffect(() => {
+    const sub = alTocarAviso((datos) => {
+      if (datos?.pantalla && navegacion.isReady()) navegacion.navigate(datos.pantalla);
+    });
+    return () => sub.remove();
+  }, []);
+
+  if (!listo) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        {errorInicio ? (
+          <Text style={{ color: colores.blanco, textAlign: 'center' }}>No se pudo abrir la base del celular: {errorInicio}</Text>
+        ) : (
+          <ActivityIndicator size="large" color={colores.blanco} />
+        )}
+      </View>
+    );
+  }
+
+  // No hay ingreso ni cuentas: la app es compartida y abre directo en el Inicio, con o sin internet.
+  return (
+    <NavigationContainer ref={navegacion}>
+      <Pila.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+            <Pila.Screen name="Inicio" component={InicioScreen} />
+            <Pila.Screen name="Cuidadores" component={CuidadoresScreen} />
+            <Pila.Screen name="Cuidador" component={CuidadorScreen} />
+            <Pila.Screen name="Pacientes" component={PacientesScreen} />
+            <Pila.Screen name="Paciente" component={PacienteScreen} />
+            <Pila.Screen name="Llamada" component={LlamadaScreen} options={{ animation: 'fade' }} />
+            <Pila.Screen name="Familias" component={FamiliasScreen} />
+            <Pila.Screen name="Familia" component={FamiliaScreen} />
+            <Pila.Screen name="Pagos" component={PagosScreen} />
+            <Pila.Screen name="Guardia" component={GuardiaScreen} />
+            <Pila.Screen name="Pago" component={PagoScreen} />
+            <Pila.Screen name="Informes" component={InformesScreen} />
+            <Pila.Screen name="Informe" component={InformeScreen} />
+            <Pila.Screen name="Configuracion" component={ConfiguracionScreen} />
+            <Pila.Screen name="Documento" component={DocumentoScreen} />
+      </Pila.Navigator>
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <DatosProvider>
+        <StatusBar style="light" />
+        <Rutas />
+      </DatosProvider>
+    </SafeAreaProvider>
+  );
+}

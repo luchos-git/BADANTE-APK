@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Badante Admin",
+    "slug": "badante-admin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#56A35A",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#14561A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.badante.admin"
+    },
+    "android": {
+      "package": "com.badante.admin",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#14561A"
+      },
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ],
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "favicon": "./assets/icon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#14561A"
+        }
+      ],
+      "expo-updates"
+    ]
+  }
+}

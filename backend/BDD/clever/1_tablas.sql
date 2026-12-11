@@ -1,0 +1,206 @@
+-- Copia para Clever Cloud (generada con npm run db:archivos-clever). Importar en orden numérico.
+-- Badante Admin - Estructura de tablas.
+-- Es segura de repetir: usa IF NOT EXISTS y nunca borra datos.
+-- Importar desde phpMyAdmin (pestaña "Importar") o con: mysql -u root < badante_admin.sql
+-- En Clever Cloud la base ya existe: usá `npm run db:instalar` (ignora CREATE DATABASE y USE)
+-- o importá los archivos de la carpeta BDD/clever.
+-- Orden de importación: este archivo, vistas.sql, procedimientos.sql, triggers.sql y (opcional) datos_prueba.sql
+--
+-- Cómo se sincroniza (resumen; el detalle está en docs/Informe técnico):
+--   * Los registros se crean en el CELULAR, sin esperar al servidor. Por eso la clave primaria es un
+--     identificador de texto (UUID) que inventa el propio celular y no un AUTO_INCREMENT.
+--   * `actualizado_en` = momento (milisegundos) en que se hizo el último cambio. Si dos celulares
+--     cambian lo mismo, gana el cambio más reciente.
+--   * `version` = número que pone el SERVIDOR cada vez que guarda una fila. El celular pide "todo lo que
+--     tenga version mayor a la última que vi" y así solo baja lo nuevo.
+--   * `eliminado` = baja lógica. No se borra la fila para que la baja también viaje a los otros celulares.
+
+
+
+-- Contador único que numera cada cambio guardado en el servidor (ver `version`).
+CREATE TABLE IF NOT EXISTS `contador_sync` (
+  `id`    TINYINT UNSIGNED NOT NULL,
+  `valor` BIGINT UNSIGNED  NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+INSERT IGNORE INTO `contador_sync` (`id`, `valor`) VALUES (1, 0);
+
+-- Cuidadoras y cuidadores (badantes).
+CREATE TABLE IF NOT EXISTS `cuidadores` (
+  `id`              CHAR(36)      NOT NULL,
+  `nombre_completo` VARCHAR(120)  NOT NULL,
+  `edad`            TINYINT UNSIGNED NULL,
+  `altura`          DECIMAL(3,2)  NULL,               -- en metros (1.60)
+  `telefono`        VARCHAR(30)   NULL,
+  `alias_pago`      VARCHAR(80)   NULL,               -- alias o CBU para transferirle
+  `titular_cuenta`  VARCHAR(120)  NULL,               -- a nombre de quién está la cuenta (columna TITULAR CUENTA)
+  `cuenta_banco`    VARCHAR(80)   NULL,               -- n° de cuenta y banco (columna "n° cuenta y banco")
+  `experiencia`     VARCHAR(30)   NULL,               -- "+ 5 años"
+  `localidad`       VARCHAR(80)   NULL,
+  `genero`          VARCHAR(20)   NULL,
+  `cv_url`          VARCHAR(500)  NULL,               -- enlace a un CV externo (opcional, de antes): el archivo del CV va en la tabla `archivos`
+  `descripcion`     TEXT          NULL,
+  `valor_hora`      DECIMAL(14,6) NULL,               -- NULL = usa el valor general de `configuracion`
+  `activo`          TINYINT(1)    NOT NULL DEFAULT 1,
+  `actualizado_en`  BIGINT UNSIGNED NOT NULL,
+  `version`         BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`       TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_cuidadores_version` (`version`),
+  KEY `ix_cuidadores_nombre` (`nombre_completo`),
+  CONSTRAINT `ck_cuidador_edad`   CHECK (`edad` IS NULL OR `edad` BETWEEN 16 AND 99),
+  CONSTRAINT `ck_cuidador_altura` CHECK (`altura` IS NULL OR `altura` BETWEEN 0.50 AND 2.50)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Pacientes que reciben el cuidado.
+CREATE TABLE IF NOT EXISTS `pacientes` (
+  `id`                    CHAR(36)     NOT NULL,
+  `nombre_completo`       VARCHAR(120) NOT NULL,
+  `edad`                  TINYINT UNSIGNED NULL,
+  `altura`                DECIMAL(3,2) NULL,
+  `localidad`             VARCHAR(80)  NULL,
+  `direccion`             VARCHAR(160) NULL,
+  `genero`                VARCHAR(20)  NULL,
+  `condicion_tratamiento` TEXT         NULL,
+  `descripcion`           TEXT         NULL,
+  `id_cuidador`           CHAR(36)     NULL,           -- cuidador/a de referencia
+  `actualizado_en`        BIGINT UNSIGNED NOT NULL,
+  `version`               BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`             TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_pacientes_version` (`version`),
+  KEY `ix_pacientes_nombre` (`nombre_completo`),
+  CONSTRAINT `fk_paciente_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
+  CONSTRAINT `ck_paciente_edad` CHECK (`edad` IS NULL OR `edad` BETWEEN 0 AND 120)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Familiares de cada paciente (a quién se llama en una urgencia).
+CREATE TABLE IF NOT EXISTS `familiares` (
+  `id`              CHAR(36)     NOT NULL,
+  `id_paciente`     CHAR(36)     NOT NULL,
+  `nombre_completo` VARCHAR(120) NOT NULL,
+  `rol_familiar`    VARCHAR(40)  NULL,                 -- hija, hijo, esposa, sobrino...
+  `localidad`       VARCHAR(80)  NULL,
+  `telefono`        VARCHAR(30)  NULL,
+  `telefono_alt`    VARCHAR(30)  NULL,                 -- "Agregar otro num"
+  `principal`       TINYINT(1)   NOT NULL DEFAULT 0,   -- familiar principal: el primero que se llama
+  `actualizado_en`  BIGINT UNSIGNED NOT NULL,
+  `version`         BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`       TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_familiares_version` (`version`),
+  KEY `ix_familiares_paciente` (`id_paciente`),
+  CONSTRAINT `fk_familiar_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Pagos hechos (tabla PAGOS de la planilla): a quién, a qué cuenta, cuándo, cuánto y por cuántas horas.
+CREATE TABLE IF NOT EXISTS `pagos` (
+  `id`             CHAR(36)      NOT NULL,
+  `id_cuidador`    CHAR(36)      NULL,                 -- NULL = pago que no es a un cuidador (gastos, viáticos...)
+  `titular_cuenta` VARCHAR(120)  NOT NULL,
+  `cuenta_banco`   VARCHAR(80)   NULL,                 -- n° cuenta y banco de destino
+  `fecha`          DATE          NOT NULL,
+  `monto`          DECIMAL(12,2) NOT NULL,
+  `horas`          DECIMAL(6,2)  NULL,
+  `medio`          VARCHAR(40)   NULL,                 -- Transf bancaria, efectivo...
+  `concepto`       VARCHAR(60)   NULL,                 -- Honorarios, viáticos...
+  `cuenta`         VARCHAR(80)   NULL,                 -- cuenta de la agencia desde la que se paga
+  `notas`          VARCHAR(500)  NULL,
+  `periodo_desde`  DATE          NULL,                 -- período que cubre el pago
+  `periodo_hasta`  DATE          NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_pagos_version` (`version`),
+  KEY `ix_pagos_fecha` (`fecha`),
+  CONSTRAINT `fk_pago_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
+  CONSTRAINT `ck_pago_monto` CHECK (`monto` >= 0),
+  CONSTRAINT `ck_pago_periodo` CHECK (`periodo_desde` IS NULL OR `periodo_hasta` IS NULL OR `periodo_desde` <= `periodo_hasta`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Guardias (turnos de trabajo): INGRESO y SALIDA de la planilla, con quién, dónde y a qué valor la hora.
+CREATE TABLE IF NOT EXISTS `guardias` (
+  `id`             CHAR(36)      NOT NULL,
+  `id_cuidador`    CHAR(36)      NOT NULL,
+  `id_paciente`    CHAR(36)      NULL,
+  `ingreso`        DATETIME      NOT NULL,
+  `salida`         DATETIME      NULL,                 -- NULL = todavía no se cargó la salida
+  `tipo_guardia`   VARCHAR(30)   NOT NULL DEFAULT '12 horas',   -- 12 horas, 24 horas, por horas, reemplazo
+  `estado`         ENUM('disponible','activa','finalizada','inconclusa') NOT NULL DEFAULT 'disponible',
+  `localidad`      VARCHAR(80)   NULL,                 -- dónde se hizo
+  `valor_hora`     DECIMAL(14,6) NOT NULL,             -- se guarda el valor del momento: si cambia la tarifa, lo viejo no cambia
+  `horas`          DECIMAL(6,2)  NOT NULL DEFAULT 0,   -- la calcula el trigger a partir de ingreso y salida
+  `notas`          VARCHAR(500)  NULL,
+  `id_pago`        CHAR(36)      NULL,                 -- con qué pago se saldó (NULL = falta pagar)
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_guardias_version` (`version`),
+  KEY `ix_guardias_ingreso` (`ingreso`),
+  KEY `ix_guardias_cuidador` (`id_cuidador`, `ingreso`),
+  CONSTRAINT `fk_guardia_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
+  CONSTRAINT `fk_guardia_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`),
+  CONSTRAINT `fk_guardia_pago`     FOREIGN KEY (`id_pago`)     REFERENCES `pagos` (`id`),
+  CONSTRAINT `ck_guardia_valor`    CHECK (`valor_hora` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Notas de cada informe quincenal. El id es "AAAA-MM-Q" (Q = 1 para el 1 al 16, 2 para el 17 a fin de mes).
+CREATE TABLE IF NOT EXISTS `notas_informe` (
+  `id`             VARCHAR(10)  NOT NULL,
+  `anio`           SMALLINT UNSIGNED NOT NULL,
+  `mes`            TINYINT UNSIGNED  NOT NULL,
+  `quincena`       TINYINT UNSIGNED  NOT NULL,
+  `notas`          TEXT         NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_notas_version` (`version`),
+  CONSTRAINT `ck_notas_mes` CHECK (`mes` BETWEEN 1 AND 12),
+  CONSTRAINT `ck_notas_quincena` CHECK (`quincena` IN (1, 2))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Archivos de cada cuidador/a: el CV (PDF o Word) tal cual se subió, la foto de perfil sacada del CV,
+-- el certificado de antecedentes penales y las recomendaciones (con archivo o solo escritas).
+-- El archivo se guarda entero dentro de la base (sin servicios aparte) y se descarga byte por byte igual.
+-- El contenido no cambia nunca: un CV nuevo es otro registro y el anterior queda eliminado.
+CREATE TABLE IF NOT EXISTS `archivos` (
+  `id`             CHAR(36)      NOT NULL,
+  `id_cuidador`    CHAR(36)      NOT NULL,
+  `tipo`           ENUM('cv','foto','antecedentes','recomendacion') NOT NULL,
+  `nombre`         VARCHAR(160)  NOT NULL,               -- nombre original del archivo (CV Maria.pdf)
+  `mime`           VARCHAR(100)  NOT NULL,               -- tipo de archivo (application/pdf, image/jpeg...)
+  `tamanio`        INT UNSIGNED  NOT NULL DEFAULT 0,     -- en bytes (0 = recomendación escrita, sin archivo)
+  `descripcion`    VARCHAR(500)  NULL,                   -- quién recomienda y cómo contactarlo, aclaraciones
+  `fecha`          DATE          NULL,                   -- fecha de emisión (antecedentes) o de la recomendación
+  `contenido`      MEDIUMBLOB    NULL,                   -- los bytes del archivo (hasta 16 MB)
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_archivos_version` (`version`),
+  KEY `ix_archivos_cuidador` (`id_cuidador`, `tipo`),
+  CONSTRAINT `fk_archivo_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
+  CONSTRAINT `ck_archivo_tamanio` CHECK (`tamanio` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Valores generales que comparten todos los celulares (valor de la hora, cuenta de la agencia...).
+CREATE TABLE IF NOT EXISTS `configuracion` (
+  `id`             VARCHAR(40)  NOT NULL,              -- nombre del valor (valor_hora, cuenta_agencia...)
+  `valor`          VARCHAR(255) NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_configuracion_version` (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Valores iniciales: la hora vale 100.000 / 24 (una guardia de 12 horas = $50.000), como en la planilla.
+INSERT IGNORE INTO `configuracion` (`id`, `valor`, `actualizado_en`, `version`) VALUES
+  ('valor_hora',      '4166.666667', 0, 0),
+  ('dia_corte',       '16',        0, 0),
+  ('medio_pago',      'Transf bancaria', 0, 0),
+  ('concepto_pago',   'Honorarios', 0, 0),
+  ('cuenta_agencia',  '',          0, 0);

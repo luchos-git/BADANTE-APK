@@ -1,0 +1,33 @@
+@startuml secuencia_sincronizacion
+' Recorrido de un cambio: del celular a Clever Cloud y a los otros celulares
+skinparam shadowing false
+skinparam defaultFontName Arial
+actor Directora
+participant "Pantalla" as P
+participant "SQLite\ndel celular" as L
+participant "Motor de\nsincronización" as S
+participant "API Express\n(Render)" as A
+database "MySQL\n(Clever Cloud)" as M
+
+Directora -> P : Guarda una guardia
+P -> L : INSERT/UPDATE + anota en "pendientes"
+L --> P : listo (no espera al servidor)
+P -> S : programar (3 s)
+S -> A : POST /api/sync {desde, cambios}
+alt servidor dormido o sin internet
+  A --x S : sin respuesta / tiempo agotado
+  S -> S : estado "Sin conexión"; reintenta al volver la red o en 5 min
+else servidor disponible
+  A -> M : BEGIN
+  loop cada fila (cuidadores → pacientes → familiares → pagos → guardias → notas)
+    A -> M : ¿hay una versión más nueva? (SELECT … FOR UPDATE)
+    A -> M : siguiente versión (contador_sync)
+    A -> M : INSERT … ON DUPLICATE KEY UPDATE (el trigger calcula las horas)
+  end
+  A -> M : SELECT filas con version > desde
+  A -> M : COMMIT
+  A --> S : {version, cambios, aplicados, rechazados}
+  S -> L : borra de "pendientes" lo aplicado y guarda lo recibido
+  S -> P : estado "Todo sincronizado"
+end
+@enduml

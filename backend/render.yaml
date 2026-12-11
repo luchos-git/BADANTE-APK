@@ -1,0 +1,25 @@
+# Opcional: "Blueprint" de Render. Sirve para crear el servicio con un clic (New + → Blueprint).
+# Los valores marcados con sync: false se cargan a mano en el panel de Render (son secretos).
+services:
+  - type: web
+    name: badante-admin-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: CLAVE_APP          # la misma que EXPO_PUBLIC_CLAVE_APP de la app
+        sync: false
+      - key: MYSQL_ADDON_HOST
+        sync: false
+      - key: MYSQL_ADDON_PORT
+        sync: false
+      - key: MYSQL_ADDON_USER
+        sync: false
+      - key: MYSQL_ADDON_PASSWORD
+        sync: false
+      - key: MYSQL_ADDON_DB
+        sync: false

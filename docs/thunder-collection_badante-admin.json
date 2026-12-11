@@ -1,0 +1,217 @@
+{
+  "_id": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+  "colName": "Badante Admin API",
+  "created": "2026-12-07T12:00:00.000Z",
+  "sortNum": 10000,
+  "folders": [],
+  "settings": {
+    "envId": ""
+  },
+  "requests": [
+    {
+      "_id": "3c986039-26ab-4a1c-b7c3-671ce94a3644",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Salud",
+      "url": "{{url}}/salud",
+      "method": "GET",
+      "sortNum": 10,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": []
+    },
+    {
+      "_id": "6212819d-9096-48ba-9063-4a6426afadb7",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Ingresar",
+      "url": "{{url}}/auth/login",
+      "method": "POST",
+      "sortNum": 20,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"email\": \"prueba@badante.local\",\n  \"password\": \"Prueba1234\"\n}",
+        "form": []
+      }
+    },
+    {
+      "_id": "8348f376-b60f-44c1-9e87-cebc51fa8d11",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Quién soy",
+      "url": "{{url}}/auth/yo",
+      "method": "GET",
+      "sortNum": 30,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "d1657c79-cc19-4f3a-9112-49cbb800c9d5",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Sincronizar (traer todo)",
+      "url": "{{url}}/sync",
+      "method": "POST",
+      "sortNum": 40,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"desde\": 0,\n  \"cambios\": {}\n}",
+        "form": []
+      },
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "102eb6a8-5168-4d40-b771-3abaf2b74bb1",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Sincronizar (subir un cuidador)",
+      "url": "{{url}}/sync",
+      "method": "POST",
+      "sortNum": 50,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"desde\": 0,\n  \"cambios\": {\n    \"cuidadores\": [\n      {\n        \"id\": \"11111111-2222-4333-8444-555555555555\",\n        \"nombre_completo\": \"Cuidadora de prueba\",\n        \"localidad\": \"Mar del Plata\",\n        \"activo\": 1,\n        \"actualizado_en\": 1765100000000,\n        \"eliminado\": 0\n      }\n    ]\n  }\n}",
+        "form": []
+      },
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "25e17906-e1d7-4d9b-94e0-4f39c60735db",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Cuidadores",
+      "url": "{{url}}/datos/cuidadores?buscar=",
+      "method": "GET",
+      "sortNum": 60,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "65f61d33-5077-4e2e-bb0f-4a7b95299d57",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Guardias del período",
+      "url": "{{url}}/guardias?desde=2026-10-01&hasta=2026-10-31",
+      "method": "GET",
+      "sortNum": 70,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "b92c62cd-f771-4770-81e7-f71cf3976f94",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Pagos pendientes",
+      "url": "{{url}}/pagos/pendientes",
+      "method": "GET",
+      "sortNum": 80,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "de6ed985-c1fa-48b8-9fc5-318dc1a22057",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Informe de quincena",
+      "url": "{{url}}/informes?desde=2026-10-17&hasta=2026-10-31",
+      "method": "GET",
+      "sortNum": 90,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "c9dfb7e7-0de3-40c2-b673-c5d671e35eb8",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "CV o foto (base64)",
+      "url": "{{url}}/archivos/ID_DEL_ARCHIVO",
+      "method": "GET",
+      "sortNum": 100,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    },
+    {
+      "_id": "4aadfe63-04ea-4d59-8ccb-4c5e93b94964",
+      "colId": "129f9b75-6067-4b3a-a3bd-4e79a3631aea",
+      "containerId": "",
+      "name": "Descargar CV",
+      "url": "{{url}}/archivos/ID_DEL_ARCHIVO/descargar",
+      "method": "GET",
+      "sortNum": 110,
+      "created": "2026-12-07T12:00:00.000Z",
+      "modified": "2026-12-07T12:00:00.000Z",
+      "headers": [],
+      "params": [],
+      "tests": [],
+      "auth": {
+        "type": "bearer",
+        "bearer": "{{token}}"
+      }
+    }
+  ]
+}

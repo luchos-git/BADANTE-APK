@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="520" viewBox="0 0 840 520" font-family="Arial, Helvetica, sans-serif"><defs><marker id="p" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#14561A"/></marker></defs><rect width="100%" height="100%" fill="#fff"/><rect x="10" y="10" width="420" height="500" rx="14" fill="#F6FFF7" stroke="#14561A" stroke-dasharray="6 4"/>
+<text x="220" y="34" text-anchor="middle" font-weight="bold" font-size="14">Celular de cada directora (app Expo)</text>
+<rect x="40" y="50" width="360" height="70" rx="10" fill="#E3FBE6" stroke="#14561A" stroke-width="1.6"/>
+<text x="220.0" y="72" text-anchor="middle" font-weight="bold" font-size="13">Pantallas</text>
+<text x="220.0" y="92" text-anchor="middle" font-size="11">Cuidadores · Pacientes · Pagos · Familias · Informes</text>
+<text x="220.0" y="107" text-anchor="middle" font-size="11">(diseño de Figma)</text>
+<rect x="40" y="150" width="360" height="60" rx="10" fill="#E3FBE6" stroke="#14561A" stroke-width="1.6"/>
+<text x="220.0" y="172" text-anchor="middle" font-weight="bold" font-size="13">DatosContext</text>
+<text x="220.0" y="192" text-anchor="middle" font-size="11">lee y guarda al instante, sin esperar a internet</text>
+<rect x="40" y="240" width="170" height="80" rx="10" fill="#fff" stroke="#14561A" stroke-width="1.6"/>
+<text x="125.0" y="262" text-anchor="middle" font-weight="bold" font-size="13">SQLite del celular</text>
+<text x="125.0" y="282" text-anchor="middle" font-size="11">copia de todos los datos</text>
+<text x="125.0" y="297" text-anchor="middle" font-size="11">+ cola &quot;pendientes&quot;</text>
+<rect x="230" y="240" width="170" height="80" rx="10" fill="#E3FBE6" stroke="#14561A" stroke-width="1.6"/>
+<text x="315.0" y="262" text-anchor="middle" font-weight="bold" font-size="13">PDF y avisos</text>
+<text x="315.0" y="282" text-anchor="middle" font-size="11">expo-print + expo-sharing</text>
+<text x="315.0" y="297" text-anchor="middle" font-size="11">expo-notifications</text>
+<rect x="40" y="360" width="360" height="90" rx="10" fill="#E3FBE6" stroke="#14561A" stroke-width="1.6"/>
+<text x="220.0" y="382" text-anchor="middle" font-weight="bold" font-size="13">Motor de sincronización</text>
+<text x="220.0" y="402" text-anchor="middle" font-size="11">al abrir · al volver internet</text>
+<text x="220.0" y="417" text-anchor="middle" font-size="11">después de cada cambio · cada 5 minutos</text>
+<text x="220.0" y="432" text-anchor="middle" font-size="11">&quot;Sincronizar ahora&quot;</text>
+<rect x="520" y="180" width="300" height="90" rx="10" fill="#E3FBE6" stroke="#14561A" stroke-width="1.6"/>
+<text x="670.0" y="202" text-anchor="middle" font-weight="bold" font-size="13">Render</text>
+<text x="670.0" y="222" text-anchor="middle" font-size="11">Node.js 20 + Express 5</text>
+<text x="670.0" y="237" text-anchor="middle" font-size="11">POST /api/sync · /api/auth/login</text>
+<text x="670.0" y="252" text-anchor="middle" font-size="11">GET /api/salud · consultas</text>
+<rect x="520" y="360" width="300" height="90" rx="10" fill="#fff" stroke="#14561A" stroke-width="1.6"/>
+<text x="670.0" y="382" text-anchor="middle" font-weight="bold" font-size="13">Clever Cloud · MySQL</text>
+<text x="670.0" y="402" text-anchor="middle" font-size="11">base badante_admin</text>
+<text x="670.0" y="417" text-anchor="middle" font-size="11">vistas · procedimiento · triggers</text>
+<line x1="220" y1="120" x2="220" y2="150" stroke="#14561A" stroke-width="2" marker-end="url(#p)" />
+<line x1="125" y1="210" x2="125" y2="240" stroke="#14561A" stroke-width="2" marker-end="url(#p)" marker-start="url(#p)"/>
+<line x1="315" y1="210" x2="315" y2="240" stroke="#14561A" stroke-width="2" marker-end="url(#p)" />
+<line x1="125" y1="320" x2="125" y2="360" stroke="#14561A" stroke-width="2" marker-end="url(#p)" marker-start="url(#p)"/>
+<line x1="400" y1="400" x2="520" y2="240" stroke="#14561A" stroke-width="2" marker-end="url(#p)" marker-start="url(#p)"/><text x="400.0" y="346.0" font-size="10.5" fill="#333">HTTPS + token</text><text x="400.0" y="359.0" font-size="10.5" fill="#333">si no responde: reintenta;</text><text x="400.0" y="372.0" font-size="10.5" fill="#333">la app sigue funcionando</text>
+<line x1="670" y1="270" x2="670" y2="360" stroke="#14561A" stroke-width="2" marker-end="url(#p)" marker-start="url(#p)"/><text x="678.0" y="315.0" font-size="10.5" fill="#333">pool mysql2</text><text x="678.0" y="328.0" font-size="10.5" fill="#333">transacciones</text></svg>

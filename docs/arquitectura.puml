@@ -1,0 +1,27 @@
+@startuml arquitectura
+' Arquitectura de Badante Admin (se abre con la extensión PlantUML de VS Code)
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam rectangle {
+  BackgroundColor #E3FBE6
+  BorderColor #14561A
+}
+
+rectangle "Celular de cada directora (app Expo / React Native)" as cel {
+  rectangle "Pantallas\n(Cuidadores, Pacientes, Pagos,\nFamilias, Informes)" as ui
+  rectangle "DatosContext\n(lee y guarda al instante)" as ctx
+  database "SQLite del celular\n(copia completa + cola 'pendientes')" as sqlite
+  rectangle "Motor de sincronización\n(al abrir, al volver internet,\ntras cada cambio, cada 5 min)" as sync
+  rectangle "PDF (expo-print)\nAvisos (expo-notifications)" as extras
+}
+
+rectangle "Render (Node.js 20 + Express 5)\nPOST /api/sync · /api/auth · consultas" as render
+database "Clever Cloud\nMySQL (badante_admin)\nvistas · procedimiento · triggers" as clever
+
+ui --> ctx
+ctx --> sqlite
+ctx --> extras
+sqlite <--> sync
+sync <--> render : "HTTPS + token\n(si no responde, reintenta;\nla app sigue funcionando)"
+render <--> clever : "pool mysql2\n(transacciones)"
+@enduml

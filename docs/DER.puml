@@ -1,0 +1,136 @@
+@startuml DER
+' Diagrama entidad-relación de la base badante_admin (se abre con la extensión PlantUML de VS Code)
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #14561A
+  HeaderBackgroundColor #E3FBE6
+}
+
+entity "cuidadores" as cuidadores {
+  * id : CHAR(36) <<PK>>
+  --
+  nombre_completo : VARCHAR(120)
+  edad : TINYINT
+  altura : DECIMAL(3,2)
+  telefono : VARCHAR(30)
+  alias_pago : VARCHAR(80)
+  titular_cuenta : VARCHAR(120)
+  cuenta_banco : VARCHAR(80)
+  experiencia, localidad, genero
+  cv_url : VARCHAR(500)
+  descripcion : TEXT
+  valor_hora : DECIMAL(14,6)
+  activo : TINYINT(1)
+  actualizado_en, version, eliminado
+}
+
+entity "pacientes" as pacientes {
+  * id : CHAR(36) <<PK>>
+  --
+  nombre_completo : VARCHAR(120)
+  edad, altura, localidad, direccion, genero
+  condicion_tratamiento : TEXT
+  descripcion : TEXT
+  id_cuidador : CHAR(36) <<FK>>
+  actualizado_en, version, eliminado
+}
+
+entity "familiares" as familiares {
+  * id : CHAR(36) <<PK>>
+  --
+  id_paciente : CHAR(36) <<FK>>
+  nombre_completo : VARCHAR(120)
+  rol_familiar : VARCHAR(40)
+  localidad : VARCHAR(80)
+  telefono, telefono_alt : VARCHAR(30)
+  principal : TINYINT(1)
+  actualizado_en, version, eliminado
+}
+
+entity "guardias" as guardias {
+  * id : CHAR(36) <<PK>>
+  --
+  id_cuidador : CHAR(36) <<FK>>
+  id_paciente : CHAR(36) <<FK>>
+  ingreso : DATETIME
+  salida : DATETIME
+  tipo_guardia : VARCHAR(30)
+  estado : ENUM(disponible, activa, finalizada, inconclusa)
+  localidad : VARCHAR(80)
+  valor_hora : DECIMAL(14,6)
+  horas : DECIMAL(6,2) (trigger)
+  notas : VARCHAR(500)
+  id_pago : CHAR(36) <<FK>>
+  actualizado_en, version, eliminado
+}
+
+entity "pagos" as pagos {
+  * id : CHAR(36) <<PK>>
+  --
+  id_cuidador : CHAR(36) <<FK>>
+  titular_cuenta : VARCHAR(120)
+  cuenta_banco : VARCHAR(80)
+  fecha : DATE
+  monto : DECIMAL(12,2)
+  horas : DECIMAL(6,2)
+  medio, concepto, cuenta
+  notas : VARCHAR(500)
+  periodo_desde, periodo_hasta : DATE
+  actualizado_en, version, eliminado
+}
+
+entity "notas_informe" as notas {
+  * id : VARCHAR(10) <<PK>> (AAAA-MM-Q)
+  --
+  anio, mes, quincena
+  notas : TEXT
+  actualizado_en, version, eliminado
+}
+
+entity "configuracion" as configuracion {
+  * id : VARCHAR(40) <<PK>>
+  --
+  valor : VARCHAR(255)
+  actualizado_en, version, eliminado
+}
+
+entity "directoras" as directoras {
+  * id_directora : INT <<PK>>
+  --
+  nombre : VARCHAR(80)
+  email : VARCHAR(150) <<UNIQUE>>
+  password_hash : VARCHAR(100)
+  activo : TINYINT(1)
+  creado_en : DATETIME
+}
+
+entity "archivos" as archivos {
+  *id : CHAR(36) <<PK>>
+  --
+  *id_cuidador : CHAR(36) <<FK>>
+  tipo : ENUM('cv','foto')
+  nombre : VARCHAR(160)
+  mime : VARCHAR(100)
+  tamanio : INT UNSIGNED
+  contenido : MEDIUMBLOB
+  actualizado_en, version, eliminado
+}
+
+entity "contador_sync" as contador {
+  * id : TINYINT <<PK>>
+  --
+  valor : BIGINT
+}
+
+cuidadores ||--o{ guardias : hace
+pacientes |o--o{ guardias : recibe
+cuidadores |o--o{ pacientes : "cuidador/a de referencia"
+pacientes ||--o{ familiares : tiene
+cuidadores ||--o{ archivos : "CV y foto"
+cuidadores |o--o{ pagos : cobra
+pagos |o--o{ guardias : salda
+@enduml

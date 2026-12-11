@@ -1,0 +1,68 @@
+// explicación del archivo: lista de informes por quincena (1 a 16 y 17 a fin de mes) con Notas, Agregar y Más info
+import React, { useMemo, useState } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
+import Pantalla from '../components/Pantalla';
+import SelectorMes from '../components/SelectorMes';
+import { Boton, Fila, ModalTexto, Tarjeta, Texto, Titulo, Vacio, estilos } from '../components/ui';
+import { colores } from '../components/tema';
+import { useDatos } from '../context/DatosContext';
+import { dinero, listarInformes, numeroCorto, periodoMes, resumenPeriodo } from '../services/calculos.js';
+
+export default function InformesScreen({ navigation }) {
+  const { datos, diaCorte, notasInforme, guardar, ahora } = useDatos();
+  const [filtro, setFiltro] = useState({ anio: null, mes: null, dia: null });
+  const [notas, setNotas] = useState(null);
+  const [agregar, setAgregar] = useState(null);
+
+  const informes = useMemo(() => listarInformes(datos.guardias, datos.pagos, { diaCorte, ahora })
+    .filter((q) => !filtro.anio || (q.anio === filtro.anio && q.mes === filtro.mes))
+    .filter((q) => !filtro.dia || (q.quincena === 1 ? filtro.dia <= diaCorte : filtro.dia > diaCorte)), [datos, diaCorte, filtro, ahora]);
+
+  const guardarNotas = async (texto) => {
+    await guardar('notas_informe', { id: notas.id, anio: notas.anio, mes: notas.mes, quincena: notas.quincena, notas: texto });
+    setNotas(null);
+  };
+
+  return (
+    <Pantalla>
+      <Titulo recuadro>Informes</Titulo>
+      <SelectorMes valor={filtro} alCambiar={setFiltro} ahora={ahora} conTodos />
+      <View style={{ height: 2, backgroundColor: colores.oscuro, marginBottom: 12, width: '85%', alignSelf: 'center' }} />
+      {filtro.anio ? (
+        <Boton texto={`PDF de todo el mes`} variante="claro" alTocar={() => navigation.navigate('Informe', { mes: { anio: filtro.anio, mes: filtro.mes } })} estilo={{ marginBottom: 10 }} />
+      ) : null}
+      {informes.length === 0 ? <Vacio texto="No hay informes para esa fecha." /> : null}
+      {informes.map((q) => {
+        const r = resumenPeriodo({ guardias: datos.guardias, pagos: datos.pagos, cuidadores: datos.todosCuidadores }, q);
+        return (
+          <Tarjeta key={q.id}>
+            <Texto estilo={{ textAlign: 'center' }}>Informe: {q.titulo}</Texto>
+            <Texto chico estilo={{ textAlign: 'center', marginBottom: 6 }}>
+              {r.totales.guardias} guardias · {numeroCorto(r.totales.horas)} hs · {dinero(r.totales.importe)}{r.totales.saldo > 0 ? ` · falta pagar ${dinero(r.totales.saldo)}` : ''}
+            </Texto>
+            <Fila separar={false} estilo={{ justifyContent: 'center' }}>
+              <Boton texto="Notas" chico variante={notasInforme(q.id) ? 'claro' : 'oscuro'} alTocar={() => setNotas(q)} />
+              <Boton texto="Agregar" chico alTocar={() => setAgregar(q)} />
+              <Boton texto="Más info" chico alTocar={() => navigation.navigate('Informe', { quincena: q })} />
+            </Fila>
+          </Tarjeta>
+        );
+      })}
+
+      <ModalTexto visible={Boolean(notas)} titulo={notas ? `Notas · ${notas.titulo}` : ''} valor={notas ? notasInforme(notas.id) : ''} alCerrar={() => setNotas(null)} alGuardar={guardarNotas} />
+
+      {/* "Agregar": cargar algo dentro de esa quincena */}
+      <Modal visible={Boolean(agregar)} transparent animationType="fade" onRequestClose={() => setAgregar(null)}>
+        <Pressable style={estilos.fondoModal} onPress={() => setAgregar(null)}>
+          <View style={estilos.cajaModal}>
+            <Text style={[estilos.titulo, { fontSize: 20, marginBottom: 12 }]}>Agregar a {agregar?.titulo}</Text>
+            <Boton texto="Una guardia" alTocar={() => { const q = agregar; setAgregar(null); navigation.navigate('Guardia', { fecha: q.desde }); }} estilo={{ marginBottom: 8 }} />
+            <Boton texto="Un pago" alTocar={() => { setAgregar(null); navigation.navigate('Pago', {}); }} estilo={{ marginBottom: 8 }} />
+            <Boton texto="Una nota" alTocar={() => { const q = agregar; setAgregar(null); setNotas(q); }} estilo={{ marginBottom: 8 }} />
+            <Boton texto="Cerrar" variante="claro" alTocar={() => setAgregar(null)} />
+          </View>
+        </Pressable>
+      </Modal>
+    </Pantalla>
+  );
+}

@@ -24,14 +24,27 @@ const leerComoBase64 = async (asset) => {
   }
   // eslint-disable-next-line global-require
   const FS = require('expo-file-system/legacy');
-  return FS.readAsStringAsync(asset.uri, { encoding: 'base64' });
+  try {
+    return await FS.readAsStringAsync(asset.uri, { encoding: 'base64' });
+  } catch (error) {
+    // Plan B: la API nueva de archivos (lee la copia que hizo el selector).
+    try {
+      // eslint-disable-next-line global-require
+      const { File } = require('expo-file-system');
+      return await new File(asset.uri).base64();
+    } catch {
+      throw new Error(`No se pudo leer el archivo elegido (${error.message}). Probá elegirlo de nuevo.`);
+    }
+  }
 };
 
 // Abre el selector del celular. Devuelve { nombre, mime, contenido (base64), tamanio } o null si se canceló.
 export async function elegirArchivo({ tipos = 'todo' } = {}) {
   // eslint-disable-next-line global-require
   const DocumentPicker = require('expo-document-picker');
-  const r = await DocumentPicker.getDocumentAsync({ type: TIPOS[tipos] || TIPOS.todo, copyToCacheDirectory: true });
+  // En Android se lee directo del archivo original (content://): la copia en la caché del selector no siempre
+  // se puede leer (pasa en Expo Go). En iPhone y en la web sí hace falta la copia.
+  const r = await DocumentPicker.getDocumentAsync({ type: TIPOS[tipos] || TIPOS.todo, copyToCacheDirectory: Platform.OS !== 'android' });
   if (r.canceled || !r.assets?.length) return null;
   const asset = r.assets[0];
   if (asset.size && asset.size > MAX_MB * 1048576) throw new Error(`El archivo pesa más de ${MAX_MB} MB. Probá guardarlo como PDF más liviano.`);
@@ -56,8 +69,6 @@ export async function elegirCv({ soloImagen = false } = {}) {
   return { cv: archivo, foto };
 }
 
-const nombreSeguro = (nombre) => String(nombre || 'documento').replace(/[\\/:*?"<>|]/g, '_');
-
 const descargarEnNavegador = ({ nombre, mime }, contenido) => {
   const url = URL.createObjectURL(new Blob([deBase64(contenido)], { type: mime }));
   const a = document.createElement('a');
@@ -69,8 +80,45 @@ const descargarEnNavegador = ({ nombre, mime }, contenido) => {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 };
 
-// Guarda una copia del archivo en la memoria del celular. En Android pide elegir la carpeta (por ejemplo Descargas)
-// la primera vez y la recuerda. Devuelve un texto para mostrar. "recordar" guarda/lee la carpeta elegida.
+// Nombre de archivo sin caracteres que Android o los programas de destino no aceptan bien (espacios y comas incluidos).
+export const nombreArchivo = (nombre) => {
+  const limpio = String(nombre || 'documento').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').replace(/^_|_(?=\.)/g, '');
+  return limpio || 'documento';
+};
+
+// Escribe un archivo temporal (base64 o texto) en la caché propia de la app y devuelve su dirección.
+// Crea la carpeta si no existe (en Expo Go a veces no existe todavía y daba "ENOENT").
+export async function archivoTemporal(nombre, contenido, { base64 = true } = {}) {
+  // eslint-disable-next-line global-require
+  const FS = require('expo-file-system/legacy');
+  const carpeta = `${FS.cacheDirectory}badante/`;
+  const ruta = `${carpeta}${nombreArchivo(nombre)}`;
+  try {
+    await FS.makeDirectoryAsync(carpeta, { intermediates: true }).catch(() => {});
+    await FS.writeAsStringAsync(ruta, contenido, { encoding: base64 ? 'base64' : 'utf8' });
+    return ruta;
+  } catch (error) {
+    // Plan B: la API nueva de archivos.
+    try {
+      // eslint-disable-next-line global-require
+      const { Directory, File, Paths } = require('expo-file-system');
+      const dir = new Directory(Paths.cache, 'badante');
+      dir.create({ intermediates: true, idempotent: true });
+      const archivo = new File(dir, nombreArchivo(nombre));
+      archivo.create({ overwrite: true });
+      await archivo.write(contenido, { encoding: base64 ? 'base64' : 'utf8' });
+      return archivo.uri;
+    } catch {
+      throw new Error(`No se pudo preparar el archivo (${error.message}).`);
+    }
+  }
+}
+
+// Guarda una copia del archivo en la memoria del celular. Devuelve un texto para mostrar.
+// Android: la primera vez pide elegir una carpeta y la recuerda. Android no deja usar "Download" directo
+// ("No se puede usar esta carpeta"): se abre en Documentos y conviene crear una carpeta "Badante".
+// Si no se elige carpeta, se abre el menú para compartir/guardar, así nunca queda sin poder bajarlo.
 export async function descargarArchivo({ nombre, mime }, contenido, { carpetaGuardada = null, recordarCarpeta = async () => {} } = {}) {
   if (Platform.OS === 'web') { descargarEnNavegador({ nombre, mime }, contenido); return 'Descargado.'; }
   // eslint-disable-next-line global-require
@@ -78,17 +126,23 @@ export async function descargarArchivo({ nombre, mime }, contenido, { carpetaGua
   if (Platform.OS === 'android') {
     const SAF = FS.StorageAccessFramework;
     const escribir = async (carpeta) => {
-      const uri = await SAF.createFileAsync(carpeta, nombreSeguro(nombre).replace(/\.[^.]+$/, ''), mime);
+      const uri = await SAF.createFileAsync(carpeta, nombreArchivo(nombre).replace(/\.[^.]+$/, ''), mime);
       await FS.writeAsStringAsync(uri, contenido, { encoding: 'base64' });
     };
     if (carpetaGuardada) {
-      try { await escribir(carpetaGuardada); return `Guardado: ${nombre}`; } catch { /* la carpeta ya no está permitida: se pide de nuevo */ }
+      try { await escribir(carpetaGuardada); return `Guardado en tu carpeta: ${nombre}`; } catch { /* la carpeta ya no está permitida: se pide de nuevo */ }
     }
-    const permiso = await SAF.requestDirectoryPermissionsAsync(SAF.getUriForDirectoryInRoot('Download'));
-    if (!permiso.granted) return 'No se eligió carpeta: no se guardó.';
-    await escribir(permiso.directoryUri);
-    await recordarCarpeta(permiso.directoryUri);
-    return `Guardado: ${nombre}`;
+    let permiso = { granted: false };
+    try { permiso = await SAF.requestDirectoryPermissionsAsync(SAF.getUriForDirectoryInRoot('Documents')); } catch { /* se usa el menú de compartir */ }
+    if (permiso.granted) {
+      try {
+        await escribir(permiso.directoryUri);
+        await recordarCarpeta(permiso.directoryUri);
+        return `Guardado: ${nombre}. Las próximas descargas van a la misma carpeta.`;
+      } catch { /* esa carpeta no deja escribir: se usa el menú de compartir */ }
+    }
+    await compartirArchivo({ nombre, mime }, contenido);
+    return 'Elegí en el menú dónde guardarlo (por ejemplo Drive o "Guardar en el dispositivo").';
   }
   // iPhone: no hay carpeta de descargas; se abre el menú para "Guardar en Archivos".
   await compartirArchivo({ nombre, mime }, contenido);
@@ -99,11 +153,8 @@ export async function descargarArchivo({ nombre, mime }, contenido, { carpetaGua
 export async function compartirArchivo({ nombre, mime }, contenido) {
   if (Platform.OS === 'web') { descargarEnNavegador({ nombre, mime }, contenido); return; }
   // eslint-disable-next-line global-require
-  const FS = require('expo-file-system/legacy');
-  // eslint-disable-next-line global-require
   const Sharing = require('expo-sharing');
-  const ruta = `${FS.cacheDirectory}${nombreSeguro(nombre)}`;
-  await FS.writeAsStringAsync(ruta, contenido, { encoding: 'base64' });
+  const ruta = await archivoTemporal(nombre, contenido);
   await Sharing.shareAsync(ruta, { mimeType: mime, dialogTitle: nombre, UTI: mime === 'application/pdf' ? 'com.adobe.pdf' : undefined });
 }
 

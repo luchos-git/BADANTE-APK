@@ -1,6 +1,7 @@
 // explicación del archivo: perfil del cuidador/a ("Más info"): datos, CV, contador de horas, guardia rápida, editar y eliminar
 import React, { useMemo, useState } from 'react';
-import { Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, TouchableOpacity, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import FormCuidador from '../components/FormCuidador';
 import CvCuidador, { FotoCuidador } from '../components/CvCuidador';
@@ -49,6 +50,7 @@ export default function CuidadorScreen({ navigation, route }) {
     setAviso('');
     if (!rapida.ingreso || !rapida.salida) { setAviso('Completá desde y hasta.'); return; }
     if (rapida.salida <= rapida.ingreso) { setAviso('El "Hasta" tiene que ser después del "Desde".'); return; }
+    if (horasEntre(rapida.ingreso, rapida.salida) > 48) { setAviso('Más de 48 horas seguidas: revisá las fechas o cargala desde "+ Nueva guardia".'); return; }
     const paciente = datos.pacientes.find((p) => p.id === rapida.id_paciente);
     const horas = horasEntre(rapida.ingreso, rapida.salida);
     const anterior = rapida.id ? datos.guardias.find((g) => g.id === rapida.id) : null;
@@ -112,8 +114,12 @@ export default function CuidadorScreen({ navigation, route }) {
 
         <Selector etiqueta="De guardia con:" valor={rapida.id_paciente} opciones={datos.pacientes.map((p) => ({ valor: p.id, texto: p.nombre_completo }))}
           alCambiar={(v) => setRapida({ ...rapida, id_paciente: v })} />
-        <SelectorFechaHora etiqueta="Desde:" valor={rapida.ingreso} alCambiar={(v) => setRapida({ ...rapida, ingreso: v })} />
-        <SelectorFechaHora etiqueta="Hasta:" valor={rapida.salida} alCambiar={(v) => setRapida({ ...rapida, salida: v })} />
+        <SelectorFechaHora etiqueta="Desde:" valor={rapida.ingreso} alCambiar={(v) => setRapida((r) => {
+          // Al mover el ingreso, la salida se mueve igual (se conserva la duración).
+          const duracion = r.ingreso && r.salida ? new Date(r.salida.replace(' ', 'T')) - new Date(r.ingreso.replace(' ', 'T')) : 0;
+          return { ...r, ingreso: v, salida: duracion > 0 ? aTexto(new Date(new Date(v.replace(' ', 'T')).getTime() + duracion)) : r.salida };
+        })} />
+        <SelectorFechaHora etiqueta="Hasta:" valor={rapida.salida} alCambiar={(v) => setRapida({ ...rapida, salida: v })} desde={rapida.ingreso} />
         <Fila>
           <Texto chico>{rapida.id ? 'Modificando la guardia actual' : 'Guardia nueva'}{rapida.ingreso && rapida.salida ? ` · ${numeroCorto(horasEntre(rapida.ingreso, rapida.salida))} hs` : ''}</Texto>
           <Boton texto="Guardar guardia" chico alTocar={guardarRapida} />

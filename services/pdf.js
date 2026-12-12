@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { htmlInforme } from './htmlInforme.js';
+import { archivoTemporal } from './archivos.js';
 
 export { htmlInforme };
 
@@ -14,7 +15,10 @@ export async function compartirInforme(resumen, extras) {
     await Print.printAsync({ html });
     return null;
   }
-  const { uri } = await Print.printToFileAsync({ html, width: 842, height: 595 });   // A4 apaisado
+  // Se pide el PDF en base64 y se guarda en la caché propia de la app: el archivo que deja expo-print
+  // queda en una carpeta que el menú de compartir no siempre puede leer ("Not allowed to read file").
+  const { base64 } = await Print.printToFileAsync({ html, width: 842, height: 595, base64: true });   // A4 apaisado
+  const uri = await archivoTemporal(`Informe ${resumen.periodo.titulo}.pdf`, base64);
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Informe ${resumen.periodo.titulo}`, UTI: 'com.adobe.pdf' });
   }

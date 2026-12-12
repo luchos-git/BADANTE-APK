@@ -1,9 +1,10 @@
 // explicación del archivo: familia de un paciente: familiares con sus teléfonos (llamar), editar, quitar y marcar el principal
 import React, { useState } from 'react';
-import { Linking, Text } from 'react-native';
+import { Linking } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { ROLES_FAMILIARES } from '../services/calculos.js';
 
@@ -38,7 +39,7 @@ export default function FamiliaScreen({ navigation, route }) {
   return (
     <Pantalla>
       <Titulo>Familias</Titulo>
-      <Texto estilo={{ color: colores.blanco, marginBottom: 8, fontSize: 18 }}>Familia de: {p.nombre_completo}</Texto>
+      <Texto estilo={{ color: colores.texto, marginBottom: 8, fontSize: letra(18) }}>Familia de: {p.nombre_completo}</Texto>
       {familiares.map((f) => (editandoId === f.id && borrador ? null : (
         <Tarjeta key={f.id}>
           <Texto negrita>{f.nombre_completo}{f.principal ? '  ★ principal' : ''}</Texto>

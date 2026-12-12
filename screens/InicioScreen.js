@@ -1,8 +1,9 @@
 // explicación del archivo: pantalla principal (menú con Cuidadores, Pacientes, Pagos, Familias e Informes)
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla, { textoSync } from '../components/Pantalla';
-import { colores, fuenteTitulo } from '../components/tema';
+import { colores, fuenteTitulo, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { dinero, estadoGuardia } from '../services/calculos.js';
 import { aplicarActualizacion, useActualizacion } from '../services/actualizaciones.js';
@@ -44,7 +45,7 @@ export default function InicioScreen({ navigation }) {
       </View>
 
       <TouchableOpacity onPress={() => navigation.navigate('Informes')} style={estilos.informes} accessibilityRole="button">
-        <Text style={[estilos.enlaceTexto, { textAlign: 'center', fontSize: 28 }]}>Informes</Text>
+        <Text style={[estilos.enlaceTexto, { textAlign: 'center', fontSize: letra(28) }]}>Informes</Text>
         <View style={[estilos.linea, { width: '100%' }]} />
       </TouchableOpacity>
 
@@ -60,12 +61,12 @@ export default function InicioScreen({ navigation }) {
 
 const estilos = StyleSheet.create({
   enlace: { paddingVertical: 12, paddingHorizontal: 12 },
-  enlaceTexto: { fontFamily: fuenteTitulo, fontSize: 26, color: colores.texto },
+  enlaceTexto: { fontFamily: fuenteTitulo, fontSize: letra(26), color: colores.texto },
   linea: { height: 3, backgroundColor: colores.oscuro, width: '100%', marginTop: 2 },
   informes: { backgroundColor: colores.blanco, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, marginTop: 18 },
   aviso: { backgroundColor: colores.aviso, borderRadius: 12, padding: 12, marginBottom: 8, borderLeftWidth: 6, borderLeftColor: colores.rojo },
-  avisoTitulo: { fontFamily: fuenteTitulo, fontSize: 18, color: colores.texto },
-  avisoTexto: { fontSize: 14, color: colores.texto, marginTop: 2 },
+  avisoTitulo: { fontFamily: fuenteTitulo, fontSize: letra(18), color: colores.texto },
+  avisoTexto: { fontSize: letra(14), color: colores.texto, marginTop: 2 },
   resumen: { marginTop: 24, gap: 4 },
-  resumenTexto: { color: colores.blanco, fontSize: 13, textAlign: 'center' }
+  resumenTexto: { color: colores.texto, fontSize: letra(14), textAlign: 'center' }
 });

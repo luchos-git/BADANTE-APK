@@ -1,9 +1,10 @@
 // explicación del archivo: formulario de cuidador/a (se usa para Agregar y para Editar el perfil)
 import React, { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, View } from 'react-native';
+import { Text } from './TextoBase';
 import { Boton, Campo, Fila, Selector } from './ui';
 import { BotonSubirCv, FotoCuidador } from './CvCuidador';
-import { colores } from './tema';
+import { colores, letra } from './tema';
 import { EXPERIENCIAS, GENEROS, leerNumero } from '../services/calculos.js';
 
 export const cuidadorVacio = {
@@ -65,8 +66,8 @@ export default function FormCuidador({ inicial = cuidadorVacio, localidades = []
           <FotoCuidador nombre={c.nombre_completo} foto={elegido.foto ? `data:${elegido.foto.mime};base64,${elegido.foto.contenido}` : null} tamanio={56} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: colores.texto }} numberOfLines={1}>{elegido.cv.nombre}</Text>
-            <Text style={{ fontSize: 12, color: colores.gris }}>{elegido.foto ? 'Foto tomada del CV' : 'El CV no trae foto'}</Text>
-            <Text style={{ color: colores.rojo, fontSize: 12, marginTop: 2 }} onPress={() => setElegido(null)}>Quitar</Text>
+            <Text style={{ fontSize: letra(14), color: colores.gris }}>{elegido.foto ? 'Foto tomada del CV' : 'El CV no trae foto'}</Text>
+            <Text style={{ color: colores.rojo, fontSize: letra(14), marginTop: 2 }} onPress={() => setElegido(null)}>Quitar</Text>
           </View>
         </View>
       ) : (
@@ -76,7 +77,7 @@ export default function FormCuidador({ inicial = cuidadorVacio, localidades = []
         <Text style={{ color: colores.azul, marginTop: -4, marginBottom: 8 }} onPress={() => Linking.openURL(c.cv_url)}>Abrir el enlace del CV anterior</Text>
       ) : null}
       <Campo etiqueta="Descripción:" valor={c.descripcion} alCambiar={cambiar('descripcion')} multilinea />
-      <Text style={{ fontSize: 13, color: colores.texto, marginTop: 2, marginBottom: 6, fontWeight: '700' }}>Datos para los pagos</Text>
+      <Text style={{ fontSize: letra(14), color: colores.texto, marginTop: 2, marginBottom: 6, fontWeight: '700' }}>Datos para los pagos</Text>
       <Campo etiqueta="Titular de la cuenta:" valor={c.titular_cuenta} alCambiar={cambiar('titular_cuenta')} placeholder="Si se deja vacío, el nombre" />
       <Campo etiqueta="N° de cuenta y banco:" valor={c.cuenta_banco} alCambiar={cambiar('cuenta_banco')} placeholder="N° de cuenta y banco" />
       <Campo etiqueta="Valor hora propio (opcional):" valor={c.valor_hora} alCambiar={cambiar('valor_hora')} teclado="decimal-pad" placeholder="Vacío = el valor general" />

@@ -1,10 +1,11 @@
 // explicación del archivo: ingreso de la directora (solo la primera vez; después la app abre directo, aun sin internet)
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Boton, Campo, Tarjeta, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 
 export default function LoginScreen() {
@@ -35,7 +36,7 @@ export default function LoginScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colores.encabezado }}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colores.fondo }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ height: 64, backgroundColor: colores.encabezado, justifyContent: 'center', paddingHorizontal: 14 }}>
-          <Text style={{ color: colores.blanco, fontSize: 22 }}>BADANTE ADMIN</Text>
+          <Text style={{ color: colores.blanco, fontSize: letra(22) }}>BADANTE ADMIN</Text>
         </View>
         <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
           <Titulo recuadro>Ingresar</Titulo>
@@ -56,7 +57,7 @@ export default function LoginScreen() {
             <Boton texto={esperando ? 'Ingresando…' : 'Ingresar'} grande alTocar={entrar} desactivado={esperando} />
           </Tarjeta>
           <Boton texto="Usar sin cuenta por ahora" variante="claro" alTocar={usarSinCuenta} />
-          <Text style={{ color: colores.blanco, marginTop: 8, fontSize: 13, textAlign: 'center' }}>
+          <Text style={{ color: colores.blanco, marginTop: 8, fontSize: letra(14), textAlign: 'center' }}>
             Sin cuenta, los datos quedan solo en este celular. Podés ingresar después desde Configuración y se suben solos.
           </Text>
         </ScrollView>

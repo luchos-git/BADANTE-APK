@@ -1,9 +1,10 @@
 // explicación del archivo: detalle de un informe (quincena o mes): resumen por cuidador, guardias, tabla PAGOS y PDF para compartir
 import React, { useMemo, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, EtiquetaEstado, Fila, ModalTexto, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { dinero, estadoGuardia, fechaLarga, importeDeGuardia, horasDeGuardia, numeroCorto, periodoMes, rangoGuardia, resumenPeriodo } from '../services/calculos.js';
 import { compartirInforme } from '../services/pdf.js';
@@ -12,7 +13,7 @@ import { aBase64 } from '../services/base64.js';
 import { compartirArchivo } from '../services/archivos.js';
 
 const Celda = ({ children, flex = 1, negrita, derecha }) => (
-  <Text style={{ flex, fontSize: 12, fontWeight: negrita ? '700' : '400', textAlign: derecha ? 'right' : 'left', color: colores.texto }} numberOfLines={2}>{children}</Text>
+  <Text style={{ flex, fontSize: letra(14), fontWeight: negrita ? '700' : '400', textAlign: derecha ? 'right' : 'left', color: colores.texto }} numberOfLines={2}>{children}</Text>
 );
 
 export default function InformeScreen({ navigation, route }) {
@@ -58,13 +59,13 @@ export default function InformeScreen({ navigation, route }) {
   return (
     <Pantalla>
       <Titulo recuadro>{esMes ? 'Informe mensual' : 'Informe'}</Titulo>
-      <Texto estilo={{ color: colores.blanco, fontSize: 18, textAlign: 'center', marginBottom: 10 }}>{periodo.titulo}</Texto>
+      <Texto estilo={{ color: colores.texto, fontSize: letra(18), textAlign: 'center', marginBottom: 10 }}>{periodo.titulo}</Texto>
       <Boton texto={generando ? 'Generando PDF…' : 'Generar PDF y compartir'} grande alTocar={pdf} desactivado={generando} estilo={{ marginBottom: 10 }} />
       <Fila estilo={{ marginBottom: 10 }}>
         <Boton texto="Descargar Excel" alTocar={excel('descargar')} desactivado={generando} estilo={{ flex: 1 }} />
         <Boton texto="Compartir Excel" variante="claro" alTocar={excel('compartir')} desactivado={generando} estilo={{ flex: 1 }} />
       </Fila>
-      {mensaje ? <Texto estilo={{ color: colores.blanco, marginBottom: 8 }}>{mensaje}</Texto> : null}
+      {mensaje ? <Texto estilo={{ color: colores.texto, marginBottom: 8 }}>{mensaje}</Texto> : null}
 
       <Tarjeta>
         <Fila><Texto>Guardias: {r.totales.guardias}</Texto><Texto>Horas: {numeroCorto(r.totales.horas)}</Texto></Fila>
@@ -78,7 +79,7 @@ export default function InformeScreen({ navigation, route }) {
           <Celda flex={2} negrita>Cuidador/a</Celda><Celda negrita derecha>Horas</Celda><Celda flex={1.6} negrita derecha>Total</Celda><Celda flex={1.6} negrita derecha>Saldo</Celda>
         </View>
         {r.filas.map((f) => (
-          <TouchableOpacity key={f.id_cuidador} onPress={() => navigation.navigate('Cuidador', { id: f.id_cuidador })} style={{ flexDirection: 'row', gap: 4, paddingVertical: 4, borderTopWidth: 1, borderTopColor: '#2E9B3A' }}>
+          <TouchableOpacity key={f.id_cuidador} onPress={() => navigation.navigate('Cuidador', { id: f.id_cuidador })} style={{ flexDirection: 'row', gap: 4, paddingVertical: 4, borderTopWidth: 1, borderTopColor: colores.linea }}>
             <Celda flex={2}>{f.cuidador}</Celda><Celda derecha>{numeroCorto(f.horas)}</Celda><Celda flex={1.6} derecha>{dinero(f.importe)}</Celda><Celda flex={1.6} derecha>{dinero(f.saldo)}</Celda>
           </TouchableOpacity>
         ))}
@@ -88,7 +89,7 @@ export default function InformeScreen({ navigation, route }) {
       <Titulo>Pagos</Titulo>
       <Tarjeta>
         {r.pagos.map((p) => (
-          <TouchableOpacity key={p.id} onPress={() => navigation.navigate('Pago', { id: p.id })} style={{ paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: '#2E9B3A' }}>
+          <TouchableOpacity key={p.id} onPress={() => navigation.navigate('Pago', { id: p.id })} style={{ paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colores.linea }}>
             <Fila><Texto negrita>{p.titular_cuenta}</Texto><Texto negrita>{dinero(p.monto)}</Texto></Fila>
             <Texto chico>{fechaLarga(p.fecha)} · {p.cuenta_banco || '—'} · {p.horas ? `${numeroCorto(p.horas)} hs · ` : ''}{p.medio || ''} · {p.concepto || ''} · {p.cuenta || ''}</Texto>
           </TouchableOpacity>

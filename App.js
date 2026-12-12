@@ -1,12 +1,13 @@
 // explicación del archivo: archivo principal de la app: conecta los datos, la navegación y las pantallas
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from './components/TextoBase';
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { DatosProvider, useDatos } from './context/DatosContext';
-import { colores } from './components/tema';
+import { colores, modoOscuro } from './components/tema';
 import { alTocarAviso } from './services/avisos.js';
 
 import InicioScreen from './screens/InicioScreen';
@@ -26,6 +27,9 @@ import ConfiguracionScreen from './screens/ConfiguracionScreen';
 import DocumentoScreen from './screens/DocumentoScreen';
 
 const Pila = createNativeStackNavigator();
+// Fondo de la navegación del mismo color que las pantallas (así no se ve un destello blanco en modo oscuro).
+const base = modoOscuro ? DarkTheme : DefaultTheme;
+const temaNavegacion = { ...base, colors: { ...base.colors, background: colores.fondo, card: colores.encabezado, text: colores.texto } };
 const navegacion = createNavigationContainerRef();
 
 function Rutas() {
@@ -43,9 +47,9 @@ function Rutas() {
     return (
       <View style={{ flex: 1, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         {errorInicio ? (
-          <Text style={{ color: colores.blanco, textAlign: 'center' }}>No se pudo abrir la base del celular: {errorInicio}</Text>
+          <Text style={{ color: colores.texto, textAlign: 'center' }}>No se pudo abrir la base del celular: {errorInicio}</Text>
         ) : (
-          <ActivityIndicator size="large" color={colores.blanco} />
+          <ActivityIndicator size="large" color={colores.acento} />
         )}
       </View>
     );
@@ -53,7 +57,7 @@ function Rutas() {
 
   // No hay ingreso ni cuentas: la app es compartida y abre directo en el Inicio, con o sin internet.
   return (
-    <NavigationContainer ref={navegacion}>
+    <NavigationContainer ref={navegacion} theme={temaNavegacion}>
       <Pila.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             <Pila.Screen name="Inicio" component={InicioScreen} />
             <Pila.Screen name="Cuidadores" component={CuidadoresScreen} />

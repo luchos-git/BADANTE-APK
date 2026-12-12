@@ -1,9 +1,10 @@
 // explicación del archivo: alta, perfil y edición de un paciente con sus familiares (todo en un solo formulario)
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { GENEROS, ROLES_FAMILIARES, leerNumero } from '../services/calculos.js';
 import { nuevoId } from '../services/ids.js';
@@ -67,7 +68,7 @@ export default function PacienteScreen({ navigation, route }) {
 
         {editando ? (
           <View>
-            <Text style={{ fontSize: 13, color: colores.texto, marginBottom: 4 }}>Familiar de:</Text>
+            <Text style={{ fontSize: letra(14), color: colores.texto, marginBottom: 4 }}>Familiar de:</Text>
             {familiares.map((f, i) => (
               <View key={f.id} style={{ borderTopWidth: 2, borderTopColor: colores.oscuro, paddingTop: 8, marginBottom: 6 }}>
                 <Campo etiqueta="Nombre Completo Familiar:" valor={f.nombre_completo} alCambiar={cambiarFamiliar(f.id, 'nombre_completo')} autoCapitalize="words" />
@@ -82,7 +83,7 @@ export default function PacienteScreen({ navigation, route }) {
                   <Selector etiqueta="Rol familiar:" valor={f.rol_familiar} opciones={ROLES_FAMILIARES} alCambiar={cambiarFamiliar(f.id, 'rol_familiar')} estilo={{ flex: 1 }} />
                 </Fila>
                 <Fila>
-                  <Text onPress={() => marcarPrincipal(f.id)} style={{ color: colores.oscuro, fontWeight: f.principal ? '700' : '400' }}>
+                  <Text onPress={() => marcarPrincipal(f.id)} style={{ color: colores.acento, fontWeight: f.principal ? '700' : '400' }}>
                     {f.principal ? '★ Familiar principal' : '☆ Marcar como principal'}
                   </Text>
                   {familiares.length > 1 || !f.nuevo ? (

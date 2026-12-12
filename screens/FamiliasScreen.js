@@ -1,6 +1,6 @@
 // explicación del archivo: familias de cada paciente: buscar, agregar un familiar y ver o editar la familia
 import React, { useMemo, useState } from 'react';
-import { Text } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { BarraBusqueda, Boton, Campo, Fila, Selector, Tarjeta, Texto, Titulo, Vacio } from '../components/ui';
 import { colores } from '../components/tema';

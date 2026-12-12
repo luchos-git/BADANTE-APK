@@ -1,12 +1,24 @@
 // explicación del archivo: cargar o editar una guardia: quién, con qué paciente, desde/hasta, forma de guardia, dónde y a cuánto la hora
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 import { Boton, Campo, EtiquetaEstado, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { TIPOS_GUARDIA, aTexto, dinero, estadoGuardia, fechaLarga, horasEntre, leerNumero, numeroCorto, redondear } from '../services/calculos.js';
+import { aTexto, dinero, estadoGuardia, fechaLarga, horasEntre, leerNumero, numeroCorto, redondear } from '../services/calculos.js';
+
+const MAX_HORAS = 7 * 24;   // más de una semana seguida es un error de fecha seguro
+// Tipo de guardia: es solo un nombre para reconocerla en listas, PDF y Excel. Lo que se cobra sale de las horas.
+const TIPOS = [
+  { valor: '12 horas', texto: '12 horas (turno de día o de noche)' },
+  { valor: '24 horas', texto: '24 horas (día completo)' },
+  { valor: 'por horas', texto: 'Por horas (turno corto o suelto)' },
+  { valor: 'reemplazo', texto: 'Reemplazo (cubre a otra cuidadora)' }
+];
+// Si no se eligió a mano, el tipo se pone solo según cuánto dura.
+const tipoSegunHoras = (h) => (h >= 23 ? '24 horas' : h >= 11 ? '12 horas' : 'por horas');
 
 export default function GuardiaScreen({ navigation, route }) {
   const { datos, guardar, eliminar, valorHora, localidades, ahora } = useDatos();
@@ -31,10 +43,20 @@ export default function GuardiaScreen({ navigation, route }) {
   const [valorTexto, setValorTexto] = useState(null);
   const [error, setError] = useState('');
   const [confirmar, setConfirmar] = useState(false);
+  const [confirmarLarga, setConfirmarLarga] = useState(false);
+  const [tipoElegido, setTipoElegido] = useState(Boolean(existente));
   if (route.params?.id && !existente) return <Pantalla><Titulo>Guardia</Titulo><Texto>Esta guardia ya no existe.</Texto></Pantalla>;
 
   const cambiar = (campo) => (valor) => setG((x) => {
     const nuevo = { ...x, [campo]: valor };
+    // Si se mueve el ingreso, la salida se mueve igual (se conserva la duración: 12 hs sigue siendo 12 hs).
+    if (campo === 'ingreso' && x.salida && x.ingreso && valor) {
+      const duracion = new Date(x.salida.replace(' ', 'T')) - new Date(x.ingreso.replace(' ', 'T'));
+      if (duracion > 0) nuevo.salida = aTexto(new Date(new Date(valor.replace(' ', 'T')).getTime() + duracion));
+    }
+    if ((campo === 'ingreso' || campo === 'salida') && !tipoElegido && nuevo.salida) {
+      nuevo.tipo_guardia = tipoSegunHoras(horasEntre(nuevo.ingreso, nuevo.salida));
+    }
     // Al elegir paciente se completa la localidad; al elegir cuidador, su valor hora (si tiene uno propio).
     if (campo === 'id_paciente' && !x.localidad) nuevo.localidad = datos.pacientes.find((p) => p.id === valor)?.localidad || null;
     if (campo === 'id_cuidador' && !existente) {
@@ -48,12 +70,15 @@ export default function GuardiaScreen({ navigation, route }) {
   const vh = valorTexto !== null ? leerNumero(valorTexto) : Number(g.valor_hora);
   const pago = g.id_pago ? datos.pagos.find((p) => p.id === g.id_pago) : null;
 
-  const guardarGuardia = async () => {
+  const guardarGuardia = async (confirmada = false) => {
     setError('');
     if (!g.id_cuidador) { setError('Elegí el cuidador/a.'); return; }
     if (!g.ingreso) { setError('Falta el ingreso.'); return; }
     if (g.salida && g.salida <= g.ingreso) { setError('La salida tiene que ser después del ingreso.'); return; }
+    if (horas > MAX_HORAS) { setError(`La guardia dura ${numeroCorto(horas)} horas: revisá las fechas (como máximo ${MAX_HORAS / 24} días seguidos).`); return; }
     if (vh === null || vh < 0) { setError('El valor de la hora no es válido (podés escribir 100000/24).'); return; }
+    // Más de 48 horas seguidas es raro: se pide confirmar por si se eligió mal una fecha.
+    if (horas > 48 && !confirmada) { setConfirmarLarga(true); return; }
     await guardar('guardias', { ...g, valor_hora: vh, estado: g.estado === 'inconclusa' ? 'inconclusa' : 'disponible' });
     navigation.goBack();
   };
@@ -65,31 +90,36 @@ export default function GuardiaScreen({ navigation, route }) {
         <Selector etiqueta="Cuidador/a:" valor={g.id_cuidador} opciones={datos.cuidadores.map((c) => ({ valor: c.id, texto: c.nombre_completo }))} alCambiar={cambiar('id_cuidador')} />
         <Selector etiqueta="Paciente:" valor={g.id_paciente} opciones={datos.pacientes.map((p) => ({ valor: p.id, texto: p.nombre_completo }))} alCambiar={cambiar('id_paciente')} />
         <SelectorFechaHora etiqueta="Desde (ingreso):" valor={g.ingreso} alCambiar={cambiar('ingreso')} />
-        <SelectorFechaHora etiqueta="Hasta (salida):" valor={g.salida} alCambiar={cambiar('salida')} permitirVacio />
-        <Fila>
-          <Selector etiqueta="Forma de guardia:" valor={g.tipo_guardia} opciones={TIPOS_GUARDIA} alCambiar={cambiar('tipo_guardia')} vacio={false} estilo={{ flex: 1 }} />
-          <Selector etiqueta="Localidad:" valor={g.localidad} opciones={localidades} alCambiar={cambiar('localidad')} permitirNuevo estilo={{ flex: 1 }} />
-        </Fila>
-        <Campo etiqueta="Valor de la hora ($):" valor={valorTexto ?? numeroCorto(g.valor_hora)} alCambiar={setValorTexto} teclado="decimal-pad" placeholder="100000/24" />
+        <SelectorFechaHora etiqueta="Hasta (salida):" valor={g.salida} alCambiar={cambiar('salida')} permitirVacio desde={g.ingreso} />
+        <Selector etiqueta="Tipo de guardia (solo para identificarla, no cambia lo que se cobra):" valor={g.tipo_guardia}
+          opciones={[...TIPOS, ...(TIPOS.some((t) => t.valor === g.tipo_guardia) || !g.tipo_guardia ? [] : [{ valor: g.tipo_guardia, texto: g.tipo_guardia }])]}
+          alCambiar={(v) => { setTipoElegido(true); cambiar('tipo_guardia')(v); }} vacio={false} />
+        <Selector etiqueta="Localidad (dónde se hace la guardia):" valor={g.localidad} opciones={localidades} alCambiar={cambiar('localidad')} permitirNuevo />
+        <Campo etiqueta={`Valor de la hora ($) (lo que se cobra por cada hora; con el valor general, 12 hs = ${dinero(valorHora * 12)}):`} valor={valorTexto ?? numeroCorto(g.valor_hora)} alCambiar={setValorTexto} teclado="decimal-pad" placeholder="100000/24" />
         <Fila>
           <Fila separar={false}><Texto>Estado:</Texto><EtiquetaEstado estado={estadoGuardia({ ...g, estado: g.estado === 'inconclusa' ? 'inconclusa' : null }, ahora)} /></Fila>
-          <Text onPress={() => cambiar('estado')(g.estado === 'inconclusa' ? 'disponible' : 'inconclusa')} style={{ color: g.estado === 'inconclusa' ? colores.oscuro : colores.rojo, textDecorationLine: 'underline' }}>
+          <Text onPress={() => cambiar('estado')(g.estado === 'inconclusa' ? 'disponible' : 'inconclusa')} style={{ color: g.estado === 'inconclusa' ? colores.acento : colores.rojo, textDecorationLine: 'underline' }}>
             {g.estado === 'inconclusa' ? 'Quitar "inconclusa"' : 'Marcar inconclusa'}
           </Text>
         </Fila>
-        <Texto chico estilo={{ marginTop: 4, marginBottom: 8 }}>El estado se calcula solo con la hora (Disponible → Activa → Finalizada). "Inconclusa" es para una guardia que se cortó antes.</Texto>
+        <Texto chico estilo={{ marginTop: 4, marginBottom: 8 }}>El estado se pone solo según la hora: Disponible = todavía no empezó · Activa = está en curso · Finalizada = ya terminó. "Inconclusa" se marca a mano si la guardia se cortó antes de terminar.</Texto>
         <View style={{ backgroundColor: colores.blanco, borderRadius: 10, padding: 10, marginBottom: 10 }}>
           <Texto>Horas: <Text style={{ fontWeight: '700' }}>{numeroCorto(horas)}</Text>{'   '}Total: <Text style={{ fontWeight: '700' }}>{vh !== null ? dinero(redondear(horas * vh)) : '—'}</Text></Texto>
-          {vh !== null ? <Texto chico>{dinero(vh)} la hora · 12 hs = {dinero(vh * 12)}</Texto> : null}
+          {vh !== null && horas > 0 ? <Texto chico>{numeroCorto(horas)} hs × {dinero(vh)} la hora = {dinero(redondear(horas * vh))}</Texto> : null}
+          {!g.salida ? <Texto chico>Sin salida cargada: las horas se cuentan cuando se cargue.</Texto> : null}
           {pago ? <Text style={{ color: colores.azul, marginTop: 4 }} onPress={() => navigation.navigate('Pago', { id: pago.id })}>Pagada el {fechaLarga(pago.fecha)} ({dinero(pago.monto)}). Ver pago</Text> : g.id_pago ? null : <Texto chico>Todavía sin pagar</Texto>}
         </View>
         <Campo etiqueta="Notas:" valor={g.notas} alCambiar={cambiar('notas')} multilinea />
         {error ? <Text style={{ color: colores.rojo, backgroundColor: colores.blanco, padding: 6, borderRadius: 6, marginBottom: 8 }}>{error}</Text> : null}
         <Fila>
           {existente ? <Boton texto="Eliminar" variante="rojo" grande alTocar={() => setConfirmar(true)} /> : <Boton texto="Cancelar" variante="rojo" grande alTocar={() => navigation.goBack()} />}
-          <Boton texto={existente ? 'Guardar' : 'Agregar'} grande alTocar={guardarGuardia} />
+          <Boton texto={existente ? 'Guardar' : 'Agregar'} grande alTocar={() => guardarGuardia()} />
         </Fila>
       </Tarjeta>
+      <ModalConfirmar visible={confirmarLarga} titulo="¿Guardia tan larga?" peligro={false}
+        mensaje={`Esta guardia dura ${numeroCorto(horas)} horas seguidas (${fechaLarga(g.ingreso)} a ${fechaLarga(g.salida)}). ¿Está bien?`}
+        textoSi="Sí, guardar" alCerrar={() => setConfirmarLarga(false)}
+        alConfirmar={() => { setConfirmarLarga(false); guardarGuardia(true); }} />
       <ModalConfirmar visible={confirmar} titulo="Eliminar guardia" mensaje={g.id_pago ? 'Esta guardia ya está pagada. Si la borrás, el pago queda igual.' : '¿Seguro?'}
         textoSi="Eliminar" alCerrar={() => setConfirmar(false)}
         alConfirmar={async () => { setConfirmar(false); await eliminar('guardias', existente.id); navigation.goBack(); }} />

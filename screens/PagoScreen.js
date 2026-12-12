@@ -1,10 +1,11 @@
 // explicación del archivo: registrar (o corregir) un pago. Con un cuidador elegido, suma solo las guardias que faltan pagar:
 // horas y monto salen calculados y los datos de la cuenta se completan desde su perfil. Pocos pasos: elegir, revisar, Guardar.
 import React, { useMemo, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { MEDIOS_PAGO, deFechaTexto, dinero, fechaLarga, guardiaParaPagar, horasDeGuardia, hoy, leerNumero, numeroCorto, rangoGuardia, redondear } from '../services/calculos.js';
 import { nuevoId } from '../services/ids.js';
@@ -99,11 +100,11 @@ export default function PagoScreen({ navigation, route }) {
             {candidatas.map((g) => (
               <TouchableOpacity key={g.id} onPress={() => alternar(g.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colores.blanco, borderRadius: 8, padding: 8, marginTop: 4 }}>
                 <View style={{ width: 22, height: 22, borderRadius: 4, borderWidth: 2, borderColor: colores.oscuro, backgroundColor: elegidas.has(g.id) ? colores.oscuro : colores.blanco, alignItems: 'center', justifyContent: 'center' }}>
-                  {elegidas.has(g.id) ? <Text style={{ color: colores.blanco, fontSize: 14, lineHeight: 16 }}>✓</Text> : null}
+                  {elegidas.has(g.id) ? <Text style={{ color: colores.sobreOscuro, fontSize: letra(14), lineHeight: letra(16) }}>✓</Text> : null}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14 }}>{rangoGuardia(g)} · {numeroCorto(horasDeGuardia(g))} hs</Text>
-                  <Text style={{ fontSize: 12, color: colores.gris }}>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {dinero(horasDeGuardia(g) * g.valor_hora)}</Text>
+                  <Text style={{ fontSize: letra(14) }}>{rangoGuardia(g)} · {numeroCorto(horasDeGuardia(g))} hs</Text>
+                  <Text style={{ fontSize: letra(14), color: colores.gris }}>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {dinero(horasDeGuardia(g) * g.valor_hora)}</Text>
                 </View>
               </TouchableOpacity>
             ))}

@@ -40,7 +40,8 @@
           "color": "#14561A"
         }
       ],
-      "expo-updates"
+      "expo-updates",
+      "@react-native-community/datetimepicker"
     ]
   }
 }

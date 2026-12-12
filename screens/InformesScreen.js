@@ -1,10 +1,11 @@
 // explicación del archivo: lista de informes por quincena (1 a 16 y 17 a fin de mes) con Notas, Agregar y Más info
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import SelectorMes from '../components/SelectorMes';
 import { Boton, Fila, ModalTexto, Tarjeta, Texto, Titulo, Vacio, estilos } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { dinero, listarInformes, numeroCorto, periodoMes, resumenPeriodo } from '../services/calculos.js';
 
@@ -55,7 +56,7 @@ export default function InformesScreen({ navigation }) {
       <Modal visible={Boolean(agregar)} transparent animationType="fade" onRequestClose={() => setAgregar(null)}>
         <Pressable style={estilos.fondoModal} onPress={() => setAgregar(null)}>
           <View style={estilos.cajaModal}>
-            <Text style={[estilos.titulo, { fontSize: 20, marginBottom: 12 }]}>Agregar a {agregar?.titulo}</Text>
+            <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: 12 }]}>Agregar a {agregar?.titulo}</Text>
             <Boton texto="Una guardia" alTocar={() => { const q = agregar; setAgregar(null); navigation.navigate('Guardia', { fecha: q.desde }); }} estilo={{ marginBottom: 8 }} />
             <Boton texto="Un pago" alTocar={() => { setAgregar(null); navigation.navigate('Pago', {}); }} estilo={{ marginBottom: 8 }} />
             <Boton texto="Una nota" alTocar={() => { const q = agregar; setAgregar(null); setNotas(q); }} estilo={{ marginBottom: 8 }} />

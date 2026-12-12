@@ -1,10 +1,11 @@
 // explicación del archivo: pantalla Pagos: guardias del mes (con estado y notas), lo que falta pagar a cada cuidador y los pagos hechos
 import React, { useMemo, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { TouchableOpacity, View } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import SelectorMes from '../components/SelectorMes';
 import { Boton, EtiquetaEstado, Fila, ModalTexto, Tarjeta, Texto, Titulo, Vacio } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { dinero, estadoGuardia, fechaLarga, numeroCorto, rangoGuardia } from '../services/calculos.js';
 
@@ -28,7 +29,7 @@ export default function PagosScreen({ navigation, route }) {
 
   const Pestania = ({ id, texto }) => (
     <TouchableOpacity onPress={() => setPestania(id)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: pestania === id ? colores.blanco : colores.oscuro }}>
-      <Text style={{ textAlign: 'center', color: pestania === id ? colores.oscuro : colores.blanco, fontSize: 13 }}>{texto}</Text>
+      <Text style={{ textAlign: 'center', color: pestania === id ? colores.acento : colores.sobreOscuro, fontSize: letra(14) }}>{texto}</Text>
     </TouchableOpacity>
   );
 
@@ -67,7 +68,7 @@ export default function PagosScreen({ navigation, route }) {
       {pestania === 'pagar' ? (
         <View>
           {pendientes.cantidad ? (
-            <Texto estilo={{ color: colores.blanco, marginBottom: 8, textAlign: 'center' }}>Total a pagar: {dinero(pendientes.total)}</Texto>
+            <Texto estilo={{ color: colores.texto, marginBottom: 8, textAlign: 'center' }}>Total a pagar: {dinero(pendientes.total)}</Texto>
           ) : <Vacio texto="No hay pagos pendientes: todas las guardias terminadas están pagadas." />}
           {pendientes.filas.map((f) => (
             <Tarjeta key={f.cuidador.id}>

@@ -1,9 +1,10 @@
-// explicación del archivo: configuración: cuenta, sincronización (estado y errores), valor de la hora, día de corte y datos por defecto de los pagos
+// explicación del archivo: configuración: tamaño de letra y modo claro/oscuro, sincronización (estado y errores), valor de la hora, día de corte y datos por defecto de los pagos
 import React, { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla, { textoSync } from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { colores, letra } from '../components/tema';
+import AjustesVista from '../components/AjustesVista';
 import { useDatos } from '../context/DatosContext';
 import * as baseLocal from '../services/baseLocal.js';
 import { pedirPermiso } from '../services/avisos.js';
@@ -44,6 +45,8 @@ export default function ConfiguracionScreen({ navigation }) {
     <Pantalla>
       <Titulo>Configuración</Titulo>
 
+      <AjustesVista />
+
       <Tarjeta>
         <Texto negrita>Sincronización</Texto>
         <Texto chico>{textoSync(sync) || 'Sin datos todavía'}</Texto>
@@ -51,7 +54,7 @@ export default function ConfiguracionScreen({ navigation }) {
         {sync.ultimaSync ? <Texto chico>Última vez: {new Date(sync.ultimaSync).toLocaleString('es-AR')}</Texto> : null}
         {sync.mensaje && !['al-dia'].includes(sync.fase) ? <Texto chico estilo={{ marginTop: 4 }}>{sync.mensaje}</Texto> : null}
         {errores.map((e) => (
-          <Text key={`${e.tabla}${e.id}`} style={{ color: colores.rojo, fontSize: 12, marginTop: 4 }}>• {NOMBRES_TABLA[e.tabla] || e.tabla}: {e.error}</Text>
+          <Text key={`${e.tabla}${e.id}`} style={{ color: colores.rojo, fontSize: letra(14), marginTop: 4 }}>• {NOMBRES_TABLA[e.tabla] || e.tabla}: {e.error}</Text>
         ))}
         <Boton texto="Sincronizar ahora" chico alTocar={() => sincronizar('manual')} estilo={{ alignSelf: 'flex-start', marginTop: 8 }} />
         <Texto chico estilo={{ marginTop: 6 }}>

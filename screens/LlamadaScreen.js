@@ -1,9 +1,10 @@
 // explicación del archivo: llamada urgente a la familia de un paciente (abre el marcador de teléfono del celular)
 import React, { useState } from 'react';
-import { Linking, Text } from 'react-native';
+import { Linking } from 'react-native';
+import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, Selector, Tarjeta, Texto } from '../components/ui';
-import { colores, fuenteTitulo } from '../components/tema';
+import { colores, fuenteTitulo, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { guardiaActual, rangoGuardia } from '../services/calculos.js';
 
@@ -26,7 +27,7 @@ export default function LlamadaScreen({ navigation, route }) {
   return (
     <Pantalla>
       <Tarjeta estilo={{ paddingVertical: 20 }}>
-        <Text style={{ fontFamily: fuenteTitulo, fontSize: 22, textAlign: 'center', color: colores.texto }}>{p.nombre_completo}</Text>
+        <Text style={{ fontFamily: fuenteTitulo, fontSize: letra(22), textAlign: 'center', color: colores.texto }}>{p.nombre_completo}</Text>
         {g ? <Texto estilo={{ textAlign: 'center', marginTop: 4 }}>Guardia: {rangoGuardia(g)}</Texto> : null}
         {g ? <Texto chico estilo={{ textAlign: 'center', marginBottom: 14 }}>Cuidador: {nombreCuidador(g.id_cuidador)}</Texto> : <Text style={{ marginBottom: 14 }} />}
         {opciones.length ? (

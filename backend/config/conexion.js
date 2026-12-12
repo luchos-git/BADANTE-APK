@@ -14,6 +14,18 @@ export const configuracionBD = {
   charset: 'utf8mb4'
 };
 
+// Conexión cifrada (TLS) cuando la base no está en la compu, por ejemplo Clever Cloud con MySQL 8.
+// Así la contraseña viaja protegida y MySQL 8 acepta el ingreso ("caching_sha2_password").
+//   DB_SSL=auto (por defecto): TLS si la base es remota · DB_SSL=1: siempre · DB_SSL=0: nunca
+//   DB_SSL_VERIFICAR=1: además exige que el certificado del servidor sea válido
+// Último recurso si el servidor no acepta TLS: DB_PERMITIR_CLAVE_PUBLICA=1 (menos seguro).
+const esLocal = ['localhost', '127.0.0.1', '::1'].includes(String(configuracionBD.host).toLowerCase());
+const modoSsl = String(process.env.DB_SSL || 'auto').toLowerCase();
+if (modoSsl === '1' || modoSsl === 'true' || (modoSsl === 'auto' && !esLocal)) {
+  configuracionBD.ssl = { rejectUnauthorized: process.env.DB_SSL_VERIFICAR === '1' };
+}
+if (process.env.DB_PERMITIR_CLAVE_PUBLICA === '1') configuracionBD.allowPublicKeyRetrieval = true;
+
 const pool = mysql.createPool({
   ...configuracionBD,
   // Las fechas llegan como texto 'AAAA-MM-DD HH:MM:SS' y los DECIMAL como números.

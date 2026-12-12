@@ -5,10 +5,11 @@
 //       CV (tocarlo abre el PDF/Word dentro de la app con Descargar), antecedentes penales (con fecha de
 //       emisión y aviso si tienen más de 6 meses) y recomendaciones (texto y archivo opcional).
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, TouchableOpacity, View } from 'react-native';
+import { Text } from './TextoBase';
 import { useNavigation } from '@react-navigation/native';
 import { Boton, Campo, Fila, ModalConfirmar, Texto } from './ui';
-import { colores } from './tema';
+import { colores, letra } from './tema';
 import { useDatos } from '../context/DatosContext';
 import { elegirArchivo, elegirCv, tamanioLegible } from '../services/archivos.js';
 import { deFechaTexto, fechaLarga, iniciales } from '../services/calculos.js';
@@ -20,7 +21,7 @@ export function FotoCuidador({ id, nombre, foto: fotoElegida, tamanio = 110 }) {
   return (
     <View style={estilo} accessibilityLabel={foto ? `Foto de ${nombre}` : `Iniciales de ${nombre}`}>
       {foto ? <Image source={{ uri: foto }} style={{ width: tamanio, height: tamanio }} resizeMode="cover" />
-        : <Text style={{ fontSize: tamanio * 0.36, color: colores.oscuro }}>{iniciales(nombre || '')}</Text>}
+        : <Text style={{ fontSize: tamanio * 0.36, color: colores.acento }}>{iniciales(nombre || '')}</Text>}
     </View>
   );
 }
@@ -43,7 +44,7 @@ export function BotonSubirCv({ alElegir, texto = 'SUBIR CV (PDF o Word)', varian
   };
   return (
     <View style={estilo}>
-      {trabajando ? <ActivityIndicator color={colores.oscuro} style={{ marginVertical: 8 }} />
+      {trabajando ? <ActivityIndicator color={colores.acento} style={{ marginVertical: 8 }} />
         : <Boton texto={texto} variante={variante} chico={chico} alTocar={elegir} />}
       {error ? <Text style={{ color: colores.rojo, backgroundColor: colores.blanco, padding: 6, borderRadius: 6, marginTop: 4 }}>{error}</Text> : null}
     </View>
@@ -76,7 +77,7 @@ function TarjetaDocumento({ archivo, detalle, aviso, children }) {
     <View style={{ backgroundColor: colores.blanco, borderRadius: 10, padding: 10, marginTop: 4 }}>
       <TouchableOpacity onPress={abrir} disabled={!abrir} accessibilityLabel={`Abrir ${archivo.nombre}`}>
         <Text style={{ color: colores.texto, fontWeight: '700' }} numberOfLines={1}>{archivo.tamanio ? '📄 ' : ''}{archivo.nombre}</Text>
-        <Text style={{ color: colores.gris, fontSize: 12 }}>{formato(archivo)}{archivo.tamanio ? ` · ${tamanioLegible(archivo.tamanio)} · tocá para ver` : ''}</Text>
+        <Text style={{ color: colores.gris, fontSize: letra(14) }}>{formato(archivo)}{archivo.tamanio ? ` · ${tamanioLegible(archivo.tamanio)} · tocá para ver` : ''}</Text>
         {detalle ? <Text style={{ color: colores.texto, marginTop: 4 }}>{detalle}</Text> : null}
         {aviso ? <Text style={{ color: colores.rojo, marginTop: 4, fontWeight: '700' }}>{aviso}</Text> : null}
       </TouchableOpacity>
@@ -124,7 +125,7 @@ function FormDocumento({ tipo, alGuardar, alCancelar }) {
       </Fila>
       {error ? <Text style={{ color: colores.rojo, marginTop: 6 }}>{error}</Text> : null}
       <Fila estilo={{ marginTop: 8 }}>
-        {trabajando ? <ActivityIndicator color={colores.oscuro} /> : <Boton texto="Guardar" chico alTocar={guardar} />}
+        {trabajando ? <ActivityIndicator color={colores.acento} /> : <Boton texto="Guardar" chico alTocar={guardar} />}
         <Boton texto="Cancelar" chico variante="claro" alTocar={alCancelar} estilo={borde} />
       </Fila>
     </View>

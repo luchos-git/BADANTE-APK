@@ -10,6 +10,7 @@
 //
 // Conflictos: si la misma fila cambió en dos celulares, gana la de `actualizado_en` más nuevo.
 import { ORDEN_TABLAS, TABLAS, normalizarFila } from './esquema.js';
+import { leerFila, registrar } from './movimientos.js';
 
 const ERRORES_DE_DATOS = new Set([
   'ER_NO_REFERENCED_ROW_2', 'ER_NET_PACKET_TOO_LARGE', 'ER_CHECK_CONSTRAINT_VIOLATED', 'ER_DATA_TOO_LONG', 'ER_TRUNCATED_WRONG_VALUE',
@@ -28,6 +29,8 @@ const guardarFila = async (conexion, tabla, fila) => {
   if (actual && Number(actual.actualizado_en) > fila.actualizado_en) {
     return { estado: 'rechazado', motivo: 'En el servidor hay un cambio más nuevo de este registro' };
   }
+  // Cómo estaba antes, para el registro de movimientos (si se borra algo, ahí quedan todos sus datos).
+  const antes = actual ? await leerFila(conexion, tabla, fila.id) : null;
   const version = await siguienteVersion(conexion);
   const columnas = ['id', ...Object.keys(TABLAS[tabla].columnas), ...(fila.contenido ? ['contenido'] : []), 'actualizado_en', 'eliminado', 'version'];
   const valores = columnas.map((c) => (c === 'version' ? version : fila[c]));
@@ -53,6 +56,8 @@ const guardarFila = async (conexion, tabla, fila) => {
     }
     throw error;
   }
+  // Se vuelve a leer porque algunos datos los calcula la base (por ejemplo, las horas de la guardia).
+  await registrar(conexion, tabla, antes, await leerFila(conexion, tabla, fila.id));
   return { estado: 'aplicado', version };
 };
 

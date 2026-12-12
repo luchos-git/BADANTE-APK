@@ -12,6 +12,8 @@ import * as baseLocalReal from './baseLocal.js';
 import * as apiReal from './api.js';
 
 const LOTE = 300;
+const AUTOMATICOS = new Set(['red', 'volver', 'periodica']);
+const RECIENTE_MS = 30_000; // 30 segundos
 
 // "modulos" permite que las pruebas usen dos celulares simulados; en la app se usan los reales.
 export function crearSincronizador({ alCambiarEstado = () => {}, alRecibirDatos = () => {}, modulos = {} } = {}) {
@@ -94,16 +96,26 @@ export function crearSincronizador({ alCambiarEstado = () => {}, alRecibirDatos 
     return estado;
   }
 
-  // Si ya hay una sincronización en curso no se arranca otra: se anota que hay que repetir al terminar.
+  // Avisos automáticos (volvió internet, se volvió a la app, pasaron 5 minutos). Al abrir la app suelen llegar
+  // varios juntos; si ya hay una sincronización en curso o recién terminó bien, no hace falta otra.
+  let ultimoFin = 0;
   function sincronizar(motivo = 'manual') {
-    if (enCurso) { repetir = true; return enCurso; }
+    const automatico = AUTOMATICOS.has(motivo);
+    // Con una sincronización en curso no se arranca otra. Si el pedido trae algo nuevo (un cambio o el botón
+    // "Sincronizar ahora"), se repite al terminar; si es un aviso automático, alcanza con la que está en curso.
+    if (enCurso) { if (!automatico) repetir = true; return enCurso; }
+    if (automatico && estado.fase === 'al-dia' && !estado.pendientes && Date.now() - ultimoFin < RECIENTE_MS) return Promise.resolve(estado);
     enCurso = (async () => {
       let resultado;
-      do {
-        repetir = false;
-        resultado = await ejecutar(motivo);
-      } while (repetir && resultado.fase === 'al-dia');
-      enCurso = null;
+      try {
+        do {
+          repetir = false;
+          resultado = await ejecutar(motivo);
+        } while (repetir && resultado.fase === 'al-dia');
+      } finally {
+        ultimoFin = Date.now();
+        enCurso = null;
+      }
       return resultado;
     })();
     return enCurso;

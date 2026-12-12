@@ -23,3 +23,9 @@ services:
         sync: false
       - key: MYSQL_ADDON_DB
         sync: false
+      - key: RESEND_API_KEY     # informe diario por mail (resend.com)
+        sync: false
+      - key: INFORME_PARA       # mail que recibe el informe
+        sync: false
+      - key: INFORME_HORA
+        value: 7

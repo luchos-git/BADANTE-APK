@@ -10,6 +10,9 @@ import { autenticar } from './middleware/autenticar.js';
 import { limitar } from './middleware/limitar.js';
 import syncRutas from './routes/sync.js';
 import consultasRutas from './routes/consultas.js';
+import movimientosRutas from './routes/movimientos.js';
+import { prepararTablas } from './services/movimientos.js';
+import { revisarInformeDiario } from './services/informeDiario.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,9 +32,12 @@ app.get('/api/salud', async (req, res) => {
   let base = 'ok';
   try { await pool.query('SELECT 1'); } catch { base = 'sin conexión'; }
   res.json({ servidor: 'ok', base, hora: Date.now() });
+  // De paso revisa si falta mandar el informe diario (UptimeRobot visita esta ruta cada 5 minutos).
+  if (base === 'ok' && !process.env.SIN_ESCUCHAR) revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message));
 });
 
 app.use('/api/sync', autenticar, syncRutas);
+app.use('/api/movimientos', autenticar, movimientosRutas);
 app.use('/api', autenticar, consultasRutas);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta inexistente' }));
@@ -41,6 +47,9 @@ app.use(manejarErrores);
 // Las pruebas importan "app" sin abrir el puerto.
 if (process.env.NODE_ENV !== 'test' && !process.env.SIN_ESCUCHAR) {
   app.listen(PORT, () => console.log(`Servidor Badante Admin en http://localhost:${PORT}`));
+  // Tablas del registro de movimientos (se crean solas) y revisión del informe diario cada 10 minutos.
+  prepararTablas().catch((e) => console.error('No se pudieron preparar las tablas de movimientos:', e.message));
+  setInterval(() => revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message)), 10 * 60_000).unref();
 }
 
 export default app;

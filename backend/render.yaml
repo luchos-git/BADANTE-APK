@@ -10,7 +10,7 @@ services:
     healthCheckPath: /api/salud
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: 22
       - key: CLAVE_APP          # la misma que EXPO_PUBLIC_CLAVE_APP de la app
         sync: false
       - key: MYSQL_ADDON_HOST

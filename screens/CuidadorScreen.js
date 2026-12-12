@@ -1,16 +1,15 @@
-// explicación del archivo: perfil del cuidador/a ("Más info"): datos, CV, contador de horas, guardia rápida, editar y eliminar
+// explicación del archivo: perfil del cuidador/a ("Más info"): datos, CV, contador de horas, editar y eliminar; abajo, "Asignar guardia" y sus guardias
 import React, { useMemo, useState } from 'react';
 import { Linking, TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import FormCuidador from '../components/FormCuidador';
 import CvCuidador, { FotoCuidador } from '../components/CvCuidador';
-import SelectorFechaHora from '../components/SelectorFechaHora';
-import { Boton, Campo, EtiquetaEstado, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
-import { colores } from '../components/tema';
+import { Boton, Campo, EtiquetaEstado, Fila, ModalConfirmar, Tarjeta, Texto, Titulo } from '../components/ui';
+import { colores, espacio } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import {
-  aTexto, dinero, estadoDePersona, estadoGuardia, guardiaActual, guardiaParaPagar, horasDeGuardia, horasEntre,
+  dinero, estadoDePersona, estadoGuardia, guardiaActual, guardiaParaPagar, horasDeGuardia,
   numeroCorto, periodoMes, enPeriodo, rangoGuardia
 } from '../services/calculos.js';
 
@@ -19,19 +18,12 @@ const Dato = ({ etiqueta, valor, ancho = 1 }) => (
 );
 
 export default function CuidadorScreen({ navigation, route }) {
-  const { datos, guardiasDeCuidador, nombrePaciente, localidades, guardar, eliminar, valorHora, ahora, guardarCv } = useDatos();
+  const { datos, guardiasDeCuidador, nombrePaciente, localidades, guardar, eliminar, ahora, guardarCv } = useDatos();
   const c = datos.cuidadores.find((x) => x.id === route.params?.id);
   const [editando, setEditando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const guardias = c ? guardiasDeCuidador(c.id) : [];
   const actual = guardiaActual(guardias, ahora);
-
-  // Guardia rápida (De guardia con / Desde / Hasta), como en el diseño del perfil.
-  const inicioPorDefecto = () => { const d = new Date(ahora); d.setMinutes(0, 0, 0); return aTexto(d); };
-  const [rapida, setRapida] = useState(() => (actual && estadoGuardia(actual, ahora) !== 'finalizada'
-    ? { id: actual.id, id_paciente: actual.id_paciente, ingreso: actual.ingreso, salida: actual.salida }
-    : { id: null, id_paciente: null, ingreso: inicioPorDefecto(), salida: aTexto(new Date(new Date(inicioPorDefecto().replace(' ', 'T')).getTime() + 12 * 3_600_000)) }));
-  const [aviso, setAviso] = useState('');
 
   const contador = useMemo(() => {
     const mes = periodoMes(ahora.getFullYear(), ahora.getMonth() + 1);
@@ -45,30 +37,6 @@ export default function CuidadorScreen({ navigation, route }) {
   if (!c) {
     return <Pantalla><Titulo>Cuidadores</Titulo><Texto>Este cuidador ya no existe.</Texto></Pantalla>;
   }
-
-  const guardarRapida = async () => {
-    setAviso('');
-    if (!rapida.ingreso || !rapida.salida) { setAviso('Completá desde y hasta.'); return; }
-    if (rapida.salida <= rapida.ingreso) { setAviso('El "Hasta" tiene que ser después del "Desde".'); return; }
-    if (horasEntre(rapida.ingreso, rapida.salida) > 48) { setAviso('Más de 48 horas seguidas: revisá las fechas o cargala desde "+ Nueva guardia".'); return; }
-    const paciente = datos.pacientes.find((p) => p.id === rapida.id_paciente);
-    const horas = horasEntre(rapida.ingreso, rapida.salida);
-    const anterior = rapida.id ? datos.guardias.find((g) => g.id === rapida.id) : null;
-    const g = await guardar('guardias', {
-      ...(anterior || {}),
-      id: rapida.id || undefined,
-      id_cuidador: c.id,
-      id_paciente: rapida.id_paciente,
-      ingreso: rapida.ingreso,
-      salida: rapida.salida,
-      tipo_guardia: anterior?.tipo_guardia || (horas >= 23 ? '24 horas' : horas >= 11 ? '12 horas' : 'por horas'),
-      estado: anterior?.estado === 'inconclusa' ? 'inconclusa' : 'disponible',
-      localidad: anterior?.localidad || paciente?.localidad || c.localidad,
-      valor_hora: anterior?.valor_hora ?? (c.valor_hora || valorHora)
-    });
-    setRapida((r) => ({ ...r, id: g.id }));
-    setAviso(`Guardia guardada: ${numeroCorto(horas)} horas.`);
-  };
 
   if (editando) {
     return (
@@ -112,28 +80,29 @@ export default function CuidadorScreen({ navigation, route }) {
         <Texto chico estilo={{ marginBottom: 8 }}>Para pagar: {contador.aPagar} guardia(s) · {dinero(contador.importe)}</Texto>
         {c.titular_cuenta || c.cuenta_banco ? <Texto chico estilo={{ marginBottom: 8 }}>Cuenta: {c.titular_cuenta} {c.cuenta_banco ? `· ${c.cuenta_banco}` : ''}</Texto> : null}
 
-        <Selector etiqueta="De guardia con:" valor={rapida.id_paciente} opciones={datos.pacientes.map((p) => ({ valor: p.id, texto: p.nombre_completo }))}
-          alCambiar={(v) => setRapida({ ...rapida, id_paciente: v })} />
-        <SelectorFechaHora etiqueta="Desde:" valor={rapida.ingreso} alCambiar={(v) => setRapida((r) => {
-          // Al mover el ingreso, la salida se mueve igual (se conserva la duración).
-          const duracion = r.ingreso && r.salida ? new Date(r.salida.replace(' ', 'T')) - new Date(r.ingreso.replace(' ', 'T')) : 0;
-          return { ...r, ingreso: v, salida: duracion > 0 ? aTexto(new Date(new Date(v.replace(' ', 'T')).getTime() + duracion)) : r.salida };
-        })} />
-        <SelectorFechaHora etiqueta="Hasta:" valor={rapida.salida} alCambiar={(v) => setRapida({ ...rapida, salida: v })} desde={rapida.ingreso} />
-        <Fila>
-          <Texto chico>{rapida.id ? 'Modificando la guardia actual' : 'Guardia nueva'}{rapida.ingreso && rapida.salida ? ` · ${numeroCorto(horasEntre(rapida.ingreso, rapida.salida))} hs` : ''}</Texto>
-          <Boton texto="Guardar guardia" chico alTocar={guardarRapida} />
-        </Fila>
-        {aviso ? <Texto chico estilo={{ marginTop: 6 }}>{aviso}</Texto> : null}
-
-        <Fila estilo={{ marginTop: 16 }}>
+        <Fila estilo={{ marginTop: espacio(20) }}>
           <Boton texto="Eliminar" variante="rojo" grande alTocar={() => setConfirmar(true)} />
           <Boton texto="Editar" grande alTocar={() => setEditando(true)} />
         </Fila>
       </Tarjeta>
 
+      {/* Asignar guardia va aparte, abajo del perfil, para no mezclarlo con los datos del cuidador/a. */}
       <Titulo>Guardias</Titulo>
-      <Boton texto="+ Nueva guardia" variante="claro" alTocar={() => navigation.navigate('Guardia', { id_cuidador: c.id })} estilo={{ marginBottom: 10 }} />
+      <Tarjeta>
+        {actual && estadoGuardia(actual, ahora) !== 'finalizada' ? (
+          <Texto estilo={{ marginBottom: espacio(10) }}>
+            {estadoGuardia(actual, ahora) === 'activa' ? 'Ahora está de guardia' : 'Próxima guardia'}: {rangoGuardia(actual)}
+            {actual.id_paciente ? ` con ${nombrePaciente(actual.id_paciente)}` : ''}
+          </Texto>
+        ) : (
+          <Texto estilo={{ marginBottom: espacio(10) }}>No tiene una guardia en curso.</Texto>
+        )}
+        <Boton texto="Asignar guardia" grande alTocar={() => navigation.navigate('Guardia', { id_cuidador: c.id })} />
+        <Texto chico estilo={{ marginTop: espacio(8), textAlign: 'center' }}>
+          (se abre una pantalla para elegir el paciente, el día y el horario)
+        </Texto>
+      </Tarjeta>
+      {guardias.length ? <Texto negrita estilo={{ marginTop: espacio(6), marginBottom: espacio(10) }}>Guardias cargadas ({guardias.length}):</Texto> : null}
       {guardias.slice(0, 30).map((g) => (
         <TouchableOpacity key={g.id} onPress={() => navigation.navigate('Guardia', { id: g.id })}>
           <Tarjeta>

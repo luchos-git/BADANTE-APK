@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Text } from './TextoBase';
-import { colores, estilosEstado, fuenteTitulo, letra } from './tema';
+import { colores, espacio, estilosEstado, fuenteTitulo, letra } from './tema';
 
 // Título con línea debajo ("Cuidadores", "Pacientes"...)
 export function Titulo({ children, recuadro = false }) {
@@ -15,7 +15,7 @@ export function Titulo({ children, recuadro = false }) {
     );
   }
   return (
-    <View style={{ marginBottom: 8, marginTop: 4 }}>
+    <View style={{ marginBottom: espacio(12), marginTop: 4 }}>
       <Text style={estilos.titulo}>{children}</Text>
       <View style={estilos.subrayado} />
     </View>
@@ -57,7 +57,7 @@ export function EtiquetaEstado({ estado }) {
 
 export function Campo({ etiqueta, valor, alCambiar, teclado = 'default', multilinea = false, placeholder, editable = true, estilo, maximo, autoCapitalize, secreto = false }) {
   return (
-    <View style={[{ marginBottom: 10 }, estilo]}>
+    <View style={[{ marginBottom: espacio(14) }, estilo]}>
       {etiqueta ? <Text style={estilos.etiquetaCampo}>{etiqueta}</Text> : null}
       <TextInput
         value={valor === null || valor === undefined ? '' : String(valor)}
@@ -86,7 +86,7 @@ export function Selector({ etiqueta, valor, opciones = [], alCambiar, placeholde
   const elegida = lista.find((o) => o.valor === valor);
   const textoMostrado = elegida ? elegida.texto : valor || '';
   return (
-    <View style={[{ marginBottom: 10 }, estilo]}>
+    <View style={[{ marginBottom: espacio(14) }, estilo]}>
       {etiqueta ? <Text style={estilos.etiquetaCampo}>{etiqueta}</Text> : null}
       <Pressable
         accessibilityRole="button"
@@ -100,9 +100,9 @@ export function Selector({ etiqueta, valor, opciones = [], alCambiar, placeholde
       <Modal visible={abierto} transparent animationType="fade" onRequestClose={() => setAbierto(false)}>
         <Pressable style={estilos.fondoModal} onPress={() => setAbierto(false)}>
           <Pressable style={estilos.cajaModal} onPress={() => {}}>
-            <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: 8 }]}>{etiqueta || placeholder}</Text>
+            <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: espacio(10) }]}>{etiqueta || placeholder}</Text>
             {permitirNuevo ? (
-              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', gap: espacio(8), marginBottom: espacio(10) }}>
                 <TextInput value={nuevo} onChangeText={setNuevo} placeholder="Escribir otro…" placeholderTextColor={colores.placeholder} style={[estilos.campo, { flex: 1 }]} />
                 <Boton texto="Usar" chico alTocar={() => { if (nuevo.trim()) { alCambiar(nuevo.trim()); setNuevo(''); setAbierto(false); } }} />
               </View>
@@ -155,7 +155,7 @@ export function Chip({ texto, alQuitar }) {
 }
 
 export function Fila({ children, estilo, separar = true }) {
-  return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, justifyContent: separar ? 'space-between' : 'flex-start' }, estilo]}>{children}</View>;
+  return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espacio(10), rowGap: espacio(10), justifyContent: separar ? 'space-between' : 'flex-start' }, estilo]}>{children}</View>;
 }
 
 export function Texto({ children, estilo, chico = false, negrita = false, serif = true, numberOfLines }) {
@@ -178,7 +178,7 @@ export function ModalTexto({ visible, titulo, valor, alGuardar, alCerrar }) {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
       <View style={estilos.fondoModal}>
         <View style={estilos.cajaModal}>
-          <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: 8 }]}>{titulo}</Text>
+          <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: espacio(10) }]}>{titulo}</Text>
           <TextInput value={texto} onChangeText={setTexto} multiline style={[estilos.campo, estilos.campoMultilinea, { minHeight: 140 }]} placeholder="Escribí acá…" placeholderTextColor={colores.placeholder} />
           <Fila estilo={{ marginTop: 10 }}>
             <Boton texto="Cancelar" variante="rojo" alTocar={alCerrar} />
@@ -196,8 +196,8 @@ export function ModalConfirmar({ visible, titulo, mensaje, textoSi = 'Sí', alCo
     <Modal visible={visible} transparent animationType="fade" onRequestClose={alCerrar}>
       <View style={estilos.fondoModal}>
         <View style={estilos.cajaModal}>
-          <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: 8 }]}>{titulo}</Text>
-          {mensaje ? <Text style={{ fontSize: letra(15), color: colores.texto, marginBottom: 12 }}>{mensaje}</Text> : null}
+          <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: espacio(10) }]}>{titulo}</Text>
+          {mensaje ? <Text style={{ fontSize: letra(15), color: colores.texto, marginBottom: espacio(16) }}>{mensaje}</Text> : null}
           <Fila>
             <Boton texto="Cancelar" variante="claro" alTocar={alCerrar} estilo={{ borderWidth: 1, borderColor: colores.oscuro }} />
             <Boton texto={textoSi} variante={peligro ? 'rojo' : 'oscuro'} alTocar={alConfirmar} />
@@ -211,26 +211,26 @@ export function ModalConfirmar({ visible, titulo, mensaje, textoSi = 'Sí', alCo
 export const estilos = StyleSheet.create({
   titulo: { fontFamily: fuenteTitulo, fontSize: letra(24), color: colores.texto },
   subrayado: { height: 2, backgroundColor: colores.oscuro, width: 150, marginTop: 2 },
-  tituloRecuadro: { backgroundColor: colores.blanco, borderRadius: 12, paddingVertical: 10, marginBottom: 14 },
-  boton: { backgroundColor: colores.oscuro, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  botonChico: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8 },
-  botonGrande: { paddingVertical: 12, paddingHorizontal: 22 },
+  tituloRecuadro: { backgroundColor: colores.blanco, borderRadius: 12, paddingVertical: 10, marginBottom: espacio(16) },
+  boton: { backgroundColor: colores.oscuro, borderRadius: 10, paddingVertical: espacio(11), paddingHorizontal: espacio(16), alignItems: 'center', justifyContent: 'center' },
+  botonChico: { paddingVertical: espacio(8), paddingHorizontal: espacio(12), borderRadius: 8 },
+  botonGrande: { paddingVertical: espacio(14), paddingHorizontal: espacio(22) },
   botonTexto: { color: colores.sobreOscuro, fontSize: letra(15), fontFamily: fuenteTitulo },
-  tarjeta: { backgroundColor: colores.tarjeta, borderRadius: 12, padding: 12, marginBottom: 12 },
-  etiqueta: { borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1, alignSelf: 'flex-start' },
-  etiquetaCampo: { fontSize: letra(14), color: colores.texto, marginBottom: 4 },
-  campo: { backgroundColor: colores.blanco, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: letra(15), color: colores.texto, minHeight: 40 },
+  tarjeta: { backgroundColor: colores.tarjeta, borderRadius: 12, padding: espacio(16), marginBottom: espacio(16) },
+  etiqueta: { borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start' },
+  etiquetaCampo: { fontSize: letra(14), color: colores.texto, marginBottom: espacio(6) },
+  campo: { backgroundColor: colores.blanco, borderRadius: 10, paddingHorizontal: 12, paddingVertical: espacio(10), fontSize: letra(15), color: colores.texto, minHeight: espacio(44) },
   campoMultilinea: { minHeight: 90, textAlignVertical: 'top' },
   campoSoloLectura: { backgroundColor: colores.soloLectura },
   selector: { flexDirection: 'row', alignItems: 'center' },
   fondoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  cajaModal: { backgroundColor: colores.tarjeta, borderRadius: 14, padding: 16, maxHeight: '90%' },
-  opcion: { backgroundColor: colores.blanco, borderRadius: 8, padding: 12, marginBottom: 6 },
-  busqueda: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  busquedaCampo: { flex: 1, backgroundColor: colores.blanco, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7, fontSize: letra(15), color: colores.texto, minWidth: 0 },
+  cajaModal: { backgroundColor: colores.tarjeta, borderRadius: 14, padding: espacio(18), maxHeight: '90%' },
+  opcion: { backgroundColor: colores.blanco, borderRadius: 8, padding: espacio(14), marginBottom: espacio(8) },
+  busqueda: { flexDirection: 'row', alignItems: 'center', gap: espacio(10), marginBottom: espacio(10) },
+  busquedaCampo: { flex: 1, backgroundColor: colores.blanco, borderRadius: 14, paddingHorizontal: 12, paddingVertical: espacio(9), fontSize: letra(15), color: colores.texto, minWidth: 0 },
   busquedaBoton: { backgroundColor: colores.azul, borderRadius: 14, width: 54, height: 34, alignItems: 'center', justifyContent: 'center' },
   lupaCirculo: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: colores.sobreOscuro, marginLeft: -4, marginTop: -4 },
   lupaMango: { width: 3, height: 9, backgroundColor: colores.sobreOscuro, position: 'absolute', transform: [{ rotate: '-45deg' }], left: 31, top: 19 },
-  chip: { backgroundColor: colores.oscuro, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, marginRight: 6, marginBottom: 6 },
+  chip: { backgroundColor: colores.oscuro, borderRadius: 12, paddingHorizontal: espacio(12), paddingVertical: espacio(6), marginRight: espacio(8), marginBottom: espacio(8) },
   chipTexto: { color: colores.sobreOscuro, fontSize: letra(14), fontFamily: fuenteTitulo }
 });

@@ -95,6 +95,11 @@ export function letra(n, s = escala) {
   return Math.round(n * (n >= 20 ? 1 + (s - 1) * 0.6 : s));
 }
 
+// espacio(10) = separación entre cosas, que crece un poco con la letra para que nada quede pegado.
+export function espacio(n, s = escala) {
+  return Math.round(n * (1 + (s - 1) * 0.6));
+}
+
 // Guarda la elección y vuelve a abrir la app para que se vea en todas las pantallas.
 export async function guardarPreferencias(cambios) {
   const nuevas = { ...preferencias, ...cambios };

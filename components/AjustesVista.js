@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { Text } from './TextoBase';
 import { Tarjeta, Texto } from './ui';
-import { MODOS, TAMANIOS, colores, guardarPreferencias, letra, preferencias } from './tema';
+import { MODOS, TAMANIOS, colores, espacio, guardarPreferencias, letra, preferencias } from './tema';
 
 function Opcion({ elegida, alTocar, children, accesible }) {
   return (
@@ -14,7 +14,7 @@ function Opcion({ elegida, alTocar, children, accesible }) {
       accessibilityLabel={accesible}
       onPress={alTocar}
       style={{
-        flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, marginBottom: 6,
+        flexDirection: 'row', alignItems: 'center', gap: espacio(12), paddingVertical: espacio(12), paddingHorizontal: 14, borderRadius: 10, marginBottom: espacio(10),
         backgroundColor: elegida ? colores.oscuro : colores.blanco, borderWidth: 1, borderColor: colores.oscuro
       }}
     >

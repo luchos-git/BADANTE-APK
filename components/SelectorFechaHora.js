@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Modal, Platform, Pressable, TextInput, TouchableOpacity, View } from 'react-native';
 import { Text } from './TextoBase';
 import { estilos } from './ui';
-import { colores, letra } from './tema';
+import { colores, espacio, letra } from './tema';
 import { MESES, aFecha, aTexto, capitalizar, horasEntre, numeroCorto } from '../services/calculos.js';
 
 // Reloj del sistema (el mismo del despertador). En la web no existe: ahí se usan casillas.
@@ -24,7 +24,7 @@ export const fechaEscrita = (d) => `${capitalizar(DIAS[d.getDay()])} ${d.getDate
 function Chip({ texto, alTocar, activo = false }) {
   return (
     <TouchableOpacity onPress={alTocar} accessibilityRole="button" accessibilityLabel={texto}
-      style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: colores.oscuro, backgroundColor: activo ? colores.oscuro : colores.blanco }}>
+      style={{ paddingVertical: espacio(8), paddingHorizontal: espacio(12), borderRadius: 16, borderWidth: 1, borderColor: colores.oscuro, backgroundColor: activo ? colores.oscuro : colores.blanco }}>
       <Text style={{ color: activo ? colores.sobreOscuro : colores.acento, fontSize: letra(14) }}>{texto}</Text>
     </TouchableOpacity>
   );
@@ -102,7 +102,7 @@ export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitir
   const duracion = f && inicio ? horasEntre(desde, valor) : null;
 
   return (
-    <View style={{ marginBottom: 12 }}>
+    <View style={{ marginBottom: espacio(16) }}>
       {etiqueta ? <Text style={[estilos.etiquetaCampo, { fontSize: letra(15) }]}>{etiqueta}</Text> : null}
       {vacio ? (
         <Text onPress={() => poner(base)} style={{ color: colores.acento, textDecorationLine: 'underline', marginBottom: 6 }}>
@@ -111,7 +111,7 @@ export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitir
       ) : null}
       <View style={{ opacity: vacio ? 0.5 : 1 }}>
         {/* Fecha */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colores.blanco, borderRadius: 10, marginBottom: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colores.blanco, borderRadius: 10, marginBottom: espacio(10) }}>
           <TouchableOpacity onPress={() => moverDias(-1)} accessibilityLabel="Día anterior" style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
             <Text style={{ fontSize: letra(24), color: colores.acento }}>{'<'}</Text>
           </TouchableOpacity>
@@ -126,15 +126,15 @@ export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitir
           </TouchableOpacity>
         </View>
         {/* Hora: se toca y se abre el reloj del celular (como el despertador). En la web, casillas. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio(8), flexWrap: 'wrap' }}>
           <Text style={{ fontSize: letra(15), color: colores.texto }}>Hora:</Text>
           {Platform.OS === 'web' ? (
             <>
               <TextInput accessibilityLabel="Hora (0 a 23)" keyboardType="number-pad" maxLength={2} value={dos(base.getHours())}
-                onChangeText={(t) => cambiarHora(numero(t))} selectTextOnFocus style={[estilos.campo, { width: 50, textAlign: 'center' }]} />
+                onChangeText={(t) => cambiarHora(numero(t))} selectTextOnFocus style={[estilos.campo, { width: espacio(56), paddingHorizontal: 4, textAlign: 'center' }]} />
               <Text style={{ fontSize: letra(15) }}>:</Text>
               <TextInput accessibilityLabel="Minutos" keyboardType="number-pad" maxLength={2} value={dos(base.getMinutes())}
-                onChangeText={(t) => cambiarHora(base.getHours(), numero(t))} selectTextOnFocus style={[estilos.campo, { width: 50, textAlign: 'center' }]} />
+                onChangeText={(t) => cambiarHora(base.getHours(), numero(t))} selectTextOnFocus style={[estilos.campo, { width: espacio(56), paddingHorizontal: 4, textAlign: 'center' }]} />
             </>
           ) : (
             <TouchableOpacity onPress={abrirReloj} accessibilityRole="button" accessibilityLabel={`Hora: ${dos(base.getHours())}:${dos(base.getMinutes())}. Tocar para cambiarla`}
@@ -160,7 +160,7 @@ export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitir
         ) : null}
         {/* Duración (solo en el "Hasta") */}
         {inicio ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio(8), marginTop: espacio(10), flexWrap: 'wrap' }}>
             <Text style={{ fontSize: letra(14), color: duracion !== null && (duracion <= 0 || duracion > 48) ? colores.rojo : colores.texto, fontWeight: '600' }}>
               {duracion === null ? 'Sin salida' : duracion <= 0 ? 'La salida es antes del ingreso' : `Dura ${numeroCorto(duracion)} hs`}
             </Text>

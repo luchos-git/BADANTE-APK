@@ -4,6 +4,7 @@ import { transaccion } from '../config/conexion.js';
 import { ErrorHttp, numero } from '../config/utiles.js';
 import { sincronizar } from '../services/sincronizacion.js';
 import { prepararTablas } from '../services/movimientos.js';
+import { estadoParaDirectoras } from '../services/seguridad.js';
 
 const router = Router();
 const MAX_FILAS = 2000;
@@ -16,7 +17,9 @@ router.post('/', async (req, res) => {
   if (total > MAX_FILAS) throw new ErrorHttp(413, `Se pueden mandar hasta ${MAX_FILAS} cambios por vez`);
   await prepararTablas().catch(() => {}); // el registro de movimientos necesita su tabla
   const resultado = await transaccion((conexion) => sincronizar(conexion, { desde, cambios }));
-  res.json({ ...resultado, servidor_hora: Date.now() });
+  // Alertas de la app de cuidadoras. Si esto fallara, la sincronización sigue igual y la app se queda con lo último que sabía.
+  const seguridad = await estadoParaDirectoras().catch((e) => { console.error('Alertas de seguridad:', e.message); return undefined; });
+  res.json({ ...resultado, seguridad, servidor_hora: Date.now() });
 });
 
 export default router;

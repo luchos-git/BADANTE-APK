@@ -13,6 +13,22 @@ const uuid = (opcional) => (v, nombre) => {
 const txt = (max, opcional = true) => (v, n) => texto(v, n, { max, opcional });
 const num = (opciones) => (v, n) => numero(v, n, { opcional: true, ...opciones });
 const bool = () => (v) => (v === true || v === 1 || v === '1' ? 1 : 0);
+// Uno de una lista de valores fijos (si viene vacío, el valor por defecto).
+const uno = (permitidos, porDefecto) => (v, n) => {
+  if (v === undefined || v === null || v === '') return porDefecto;
+  if (!permitidos.includes(v)) throw new ErrorHttp(400, `${n} no es válido`);
+  return v;
+};
+// Mes en formato 'AAAA-MM' (gastos fijos y cuotas).
+const mes = (opcional) => (v, n) => {
+  if (v === undefined || v === null || v === '') {
+    if (opcional) return null;
+    throw new ErrorHttp(400, `${n} es obligatorio`);
+  }
+  const t = String(v);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(t)) throw new ErrorHttp(400, `${n} tiene que ser un mes (AAAA-MM)`);
+  return t;
+};
 const estadoGuardia = () => (v) => {
   const e = String(v || 'disponible').toLowerCase();
   if (!['disponible', 'activa', 'finalizada', 'inconclusa'].includes(e)) throw new ErrorHttp(400, 'El estado de la guardia no es válido');
@@ -41,7 +57,8 @@ export const TABLAS = {
       cv_url: (v, n) => enlace(v, n),
       descripcion: txt(5000),
       valor_hora: num({ min: 0, max: 10_000_000 }),
-      activo: (v) => (v === 0 || v === '0' || v === false ? 0 : 1)
+      activo: (v) => (v === 0 || v === '0' || v === false ? 0 : 1),
+      forma_pago: uno(['semanal', 'al_terminar'], 'semanal')
     }
   },
   pacientes: {
@@ -55,7 +72,12 @@ export const TABLAS = {
       genero: txt(20),
       condicion_tratamiento: txt(5000),
       descripcion: txt(5000),
-      id_cuidador: uuid(true)
+      id_cuidador: uuid(true),
+      obra_social: txt(120),
+      nro_afiliado: txt(60),
+      emergencia_servicio: txt(120),
+      emergencia_telefono: txt(30),
+      jurisdiccion: uno(['CABA', 'Provincia'], null)
     }
   },
   familiares: {
@@ -68,6 +90,27 @@ export const TABLAS = {
       telefono: txt(30),
       telefono_alt: txt(30),
       principal: bool()
+    }
+  },
+  tarifas: {
+    id: uuid(false),
+    columnas: {
+      id_paciente: uuid(false),
+      id_cuidador: uuid(true),
+      tipo_guardia: txt(30),
+      valor_hora_familia: (v, n) => numero(v, n, { min: 0, max: 10_000_000 }),
+      porcentaje_cuidadora: (v, n) => numero(v, n, { min: 0, max: 100 }),
+      vigente_desde: (v, n) => fecha(v, n),
+      notas: txt(500)
+    }
+  },
+  feriados: {
+    id: uuid(false),
+    columnas: {
+      fecha: (v, n) => fecha(v, n),
+      nombre: txt(120, false),
+      alcance: uno(['nacional', 'CABA', 'Provincia'], 'nacional'),
+      tipo: uno(['feriado', 'puente'], 'feriado')
     }
   },
   pagos: {
@@ -99,7 +142,11 @@ export const TABLAS = {
       localidad: txt(80),
       valor_hora: (v, n) => numero(v, n, { min: 0, max: 10_000_000 }),
       notas: txt(500),
-      id_pago: uuid(true)
+      id_pago: uuid(true),
+      valor_hora_familia: num({ min: 0, max: 10_000_000 }),
+      porcentaje_cuidadora: num({ min: 0, max: 100 }),
+      horas_dobles: (v, n) => (v === undefined || v === null || v === '' ? 0 : numero(v, n, { min: 0, max: 1000 })),
+      pago_al_terminar: bool()
     },
     // La calcula el trigger: se manda a la app pero no se acepta desde la app.
     soloLectura: ['horas']
@@ -135,6 +182,58 @@ export const TABLAS = {
       fecha: (v, n) => fecha(v, n, { opcional: true })
     },
     soloSubida: ['contenido']
+  },
+  // ---------- Finanzas de la agencia (como una planilla de presupuesto) ----------
+  categorias_gasto: {
+    id: uuid(false),
+    columnas: {
+      nombre: txt(80, false),
+      icono: txt(16),
+      tope_mensual: num({ min: 0, max: 1_000_000_000 }),
+      orden: num({ min: 0, max: 10_000, entero: true })
+    }
+  },
+  gastos: {
+    id: uuid(false),
+    columnas: {
+      fecha: (v, n) => fecha(v, n),
+      concepto: txt(160, false),
+      id_categoria: uuid(true),
+      monto: (v, n) => numero(v, n, { min: 0, max: 1_000_000_000 }),
+      medio: txt(40),
+      notas: txt(500)
+    }
+  },
+  gastos_fijos: {
+    id: uuid(false),
+    columnas: {
+      concepto: txt(160, false),
+      id_categoria: uuid(true),
+      monto: (v, n) => numero(v, n, { min: 0, max: 1_000_000_000 }),
+      desde_mes: mes(false),
+      hasta_mes: mes(true),
+      notas: txt(500)
+    }
+  },
+  cuotas: {
+    id: uuid(false),
+    columnas: {
+      concepto: txt(160, false),
+      id_categoria: uuid(true),
+      valor_cuota: (v, n) => numero(v, n, { min: 0, max: 1_000_000_000 }),
+      cantidad_cuotas: (v, n) => numero(v, n, { min: 1, max: 120, entero: true }),
+      primer_mes: mes(false),
+      notas: txt(500)
+    }
+  },
+  ingresos: {
+    id: uuid(false),
+    columnas: {
+      fecha: (v, n) => fecha(v, n),
+      concepto: txt(160, false),
+      monto: (v, n) => numero(v, n, { min: 0, max: 1_000_000_000 }),
+      notas: txt(500)
+    }
   }
 };
 
@@ -159,7 +258,10 @@ const NOMBRES = {
   nombre_completo: 'El nombre completo', edad: 'La edad', altura: 'La altura', telefono: 'El teléfono',
   ingreso: 'El ingreso', salida: 'La salida', valor_hora: 'El valor de la hora', monto: 'El monto',
   fecha: 'La fecha', titular_cuenta: 'El titular de la cuenta', id_cuidador: 'El cuidador', id_paciente: 'El paciente',
-  cv_url: 'El enlace del CV', tamanio: 'El tamaño del archivo', nombre: 'El nombre del archivo', mime: 'El tipo de archivo'
+  cv_url: 'El enlace del CV', valor_hora_familia: 'Lo que paga la familia por hora', porcentaje_cuidadora: 'El porcentaje de la cuidadora',
+  vigente_desde: 'La fecha desde la que vale la tarifa', jurisdiccion: 'La jurisdicción', forma_pago: 'La forma de pago', alcance: 'El alcance del feriado', tamanio: 'El tamaño del archivo', nombre: 'El nombre', mime: 'El tipo de archivo',
+  concepto: 'El concepto', id_categoria: 'La categoría', tope_mensual: 'El tope por mes', desde_mes: 'El mes desde el que vale', hasta_mes: 'El último mes',
+  valor_cuota: 'El valor de la cuota', cantidad_cuotas: 'La cantidad de cuotas', primer_mes: 'El mes de la primera cuota'
 };
 
 // Recibe una fila tal como la manda la app y devuelve solo las columnas conocidas, ya validadas.

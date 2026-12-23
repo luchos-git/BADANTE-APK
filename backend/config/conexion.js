@@ -32,6 +32,8 @@ const pool = mysql.createPool({
   dateStrings: true,
   decimalNumbers: true,
   supportBigNumbers: true,
+  // Si por error llega un objeto como dato, se guarda como texto y nunca se convierte en parte de la consulta.
+  stringifyObjects: true,
   // Clever Cloud gratis permite pocas conexiones a la vez.
   waitForConnections: true,
   connectionLimit: Number(process.env.DB_CONNECTION_LIMIT) || 3,

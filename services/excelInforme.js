@@ -119,8 +119,11 @@ ${unidas.length ? `<mergeCells count="${unidas.length}">${unidas.map((u) => `<me
 
 // ---------- informe ----------
 // resumen: lo que devuelve resumenPeriodo() de services/calculos.js
-export function armarExcelInforme(resumen, { nombreCuidador = () => '', nombrePaciente = () => '', titulo = '' } = {}) {
+export function armarExcelInforme(resumenOriginal, { nombreCuidador = () => '', nombrePaciente = () => '', titulo = '' } = {}) {
   const h = crearHoja();
+  // En la hoja, la columna HORAS lleva las horas que se pagan: las trabajadas + otra vez las de feriado (x2).
+  const masDobles = (x) => ({ ...x, horas: redondear2(Number(x.horas || 0) + Number(x.horas_dobles || 0)) });
+  const resumen = { ...resumenOriginal, filas: resumenOriginal.filas.map(masDobles), totales: masDobles(resumenOriginal.totales) };
 
   // Encabezados (filas 1 y 2), igual que la planilla
   h.texto('A', 1, 'INGRESO', E.titulo); h.vacia('B', 1, E.titulo); h.vacia('C', 1, E.titulo); h.unir('A1', 'C1');
@@ -151,10 +154,12 @@ export function armarExcelInforme(resumen, { nombreCuidador = () => '', nombrePa
     }
     h.vacia('F', f, E.fecha); h.unir(`E${f}`, `F${f}`);
     const horas = g.salida ? redondear2((serialFecha(g.salida) + serialHora(g.salida) - serialFecha(g.ingreso) - serialHora(g.ingreso)) * 24) : 0;
-    h.formula('H', f, `IF(OR(E${f}="",G${f}=""),0,ROUND((E${f}+G${f}-A${f}-C${f})*24,2))`, horas, E.horas);
+    // Horas en feriado: se suman otra vez (x2). Quedan a la vista en la fórmula: "...*24,2)+8".
+    const dobles = g.salida ? redondear2(Number(g.horas_dobles || 0)) : 0;
+    h.formula('H', f, `IF(OR(E${f}="",G${f}=""),0,ROUND((E${f}+G${f}-A${f}-C${f})*24,2)${dobles ? `+${dobles}` : ''})`, horas + dobles, E.horas);
     const fv = formulaValorHora(g.valor_hora);
     if (fv) h.formula('I', f, fv, Number(g.valor_hora), E.dinero); else h.numero('I', f, Number(g.valor_hora) || 0, E.dinero);
-    const nota = [nombrePaciente(g.id_paciente), g.localidad, g.tipo_guardia, g.estado === 'inconclusa' ? 'INCONCLUSA' : '', g.id_pago ? 'pagada' : '', g.notas]
+    const nota = [nombrePaciente(g.id_paciente), g.localidad, g.tipo_guardia, dobles ? `incluye ${String(dobles).replace('.', ',')} h de feriado x2` : '', g.estado === 'inconclusa' ? 'INCONCLUSA' : '', g.id_pago ? 'pagada' : '', g.notas]
       .filter(Boolean).join(' · ');
     h.texto('J', f, nota, E.nota);
   });

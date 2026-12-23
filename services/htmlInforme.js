@@ -2,7 +2,7 @@
 // Muestra lo pedido: cuándo (ingreso/salida), dónde (localidad), con quién (cuidador/a y paciente), cuánto la hora,
 // el total sumando las horas, la forma de guardia, y la tabla PAGOS con el mismo formato de la planilla.
 // Está separado de pdf.js para poder probarlo en la compu sin Expo.
-import { aFecha, dinero, estadoGuardia, fechaLarga, horasDeGuardia, importeDeGuardia, numeroCorto } from './calculos.js';
+import { aFecha, dinero, estadoGuardia, fechaLarga, horasDeGuardia, horasDobles, importeDeGuardia, numeroCorto } from './calculos.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hora = (texto) => { const f = aFecha(texto); return f ? `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}` : ''; };
@@ -22,7 +22,7 @@ export function htmlInforme(resumen, { nombreCuidador = () => '', nombrePaciente
       <td>${fechaLarga(g.ingreso)}</td><td>${hora(g.ingreso)}</td>
       <td class="izq">${esc(nombreCuidador(g.id_cuidador))}</td>
       <td>${g.salida ? fechaLarga(g.salida) : '—'}</td><td>${g.salida ? hora(g.salida) : '—'}</td>
-      <td>${numeroCorto(horasDeGuardia(g))}</td>
+      <td>${numeroCorto(horasDeGuardia(g))}${horasDobles(g) ? `<br><small>+${numeroCorto(horasDobles(g))} x2 feriado</small>` : ''}</td>
       <td class="izq">${esc(nombrePaciente(g.id_paciente) || '—')}</td>
       <td class="izq">${esc(g.localidad || '—')}</td>
       <td>${esc(g.tipo_guardia || '')}</td>

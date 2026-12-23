@@ -22,7 +22,7 @@ SELECT g.id,
        END                AS estado,
        g.horas,
        g.valor_hora,
-       ROUND(g.horas * g.valor_hora, 2) AS importe,
+       ROUND((g.horas + g.horas_dobles) * g.valor_hora, 2) AS importe,
        g.id_pago,
        (g.id_pago IS NOT NULL) AS pagada,
        g.notas
@@ -40,7 +40,7 @@ SELECT c.id                                   AS id_cuidador,
        c.alias_pago,
        COUNT(g.id)                            AS guardias,
        COALESCE(SUM(g.horas), 0)              AS horas,
-       ROUND(COALESCE(SUM(g.horas * g.valor_hora), 0), 2) AS importe,
+       ROUND(COALESCE(SUM((g.horas + g.horas_dobles) * g.valor_hora), 0), 2) AS importe,
        MIN(g.ingreso)                         AS desde,
        MAX(g.salida)                          AS hasta
 FROM cuidadores c
@@ -60,8 +60,8 @@ SELECT YEAR(g.ingreso)  AS anio,
        c.nombre_completo AS cuidador,
        COUNT(g.id)      AS guardias,
        SUM(g.horas)     AS horas,
-       ROUND(SUM(g.horas * g.valor_hora), 2) AS importe,
-       ROUND(SUM(CASE WHEN g.id_pago IS NOT NULL THEN g.horas * g.valor_hora ELSE 0 END), 2) AS pagado
+       ROUND(SUM((g.horas + g.horas_dobles) * g.valor_hora), 2) AS importe,
+       ROUND(SUM(CASE WHEN g.id_pago IS NOT NULL THEN (g.horas + g.horas_dobles) * g.valor_hora ELSE 0 END), 2) AS pagado
 FROM guardias g
 JOIN cuidadores c ON c.id = g.id_cuidador
 WHERE g.eliminado = 0

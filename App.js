@@ -25,6 +25,10 @@ import InformesScreen from './screens/InformesScreen';
 import InformeScreen from './screens/InformeScreen';
 import ConfiguracionScreen from './screens/ConfiguracionScreen';
 import DocumentoScreen from './screens/DocumentoScreen';
+import FeriadosScreen from './screens/FeriadosScreen';
+import FinanzasScreen from './screens/FinanzasScreen';
+import CuentasScreen from './screens/CuentasScreen';
+import AvisoSeguridad from './components/AvisoSeguridad';
 
 const Pila = createNativeStackNavigator();
 // Fondo de la navegación del mismo color que las pantallas (así no se ve un destello blanco en modo oscuro).
@@ -74,7 +78,11 @@ function Rutas() {
             <Pila.Screen name="Informe" component={InformeScreen} />
             <Pila.Screen name="Configuracion" component={ConfiguracionScreen} />
             <Pila.Screen name="Documento" component={DocumentoScreen} />
+            <Pila.Screen name="Feriados" component={FeriadosScreen} />
+            <Pila.Screen name="Finanzas" component={FinanzasScreen} />
+            <Pila.Screen name="Cuentas" component={CuentasScreen} />
       </Pila.Navigator>
+      <AvisoSeguridad />
     </NavigationContainer>
   );
 }

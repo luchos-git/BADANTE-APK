@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS `cuidadores` (
   `descripcion`     TEXT          NULL,
   `valor_hora`      DECIMAL(14,6) NULL,               -- NULL = usa el valor general de `configuracion`
   `activo`          TINYINT(1)    NOT NULL DEFAULT 1,
+  `forma_pago`      ENUM('semanal','al_terminar') NOT NULL DEFAULT 'semanal',   -- semanal: cierra el domingo; al_terminar: se paga cada guardia
   `actualizado_en`  BIGINT UNSIGNED NOT NULL,
   `version`         BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `eliminado`       TINYINT(1)    NOT NULL DEFAULT 0,
@@ -64,6 +65,11 @@ CREATE TABLE IF NOT EXISTS `pacientes` (
   `condicion_tratamiento` TEXT         NULL,
   `descripcion`           TEXT         NULL,
   `id_cuidador`           CHAR(36)     NULL,           -- cuidador/a de referencia
+  `obra_social`           VARCHAR(120) NULL,           -- para saber a qué servicio de emergencias llamar
+  `nro_afiliado`          VARCHAR(60)  NULL,
+  `emergencia_servicio`   VARCHAR(120) NULL,           -- ambulancia / emergencias de su obra social
+  `emergencia_telefono`   VARCHAR(30)  NULL,
+  `jurisdiccion`          ENUM('CABA','Provincia') NULL,   -- qué feriados locales le tocan
   `actualizado_en`        BIGINT UNSIGNED NOT NULL,
   `version`               BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `eliminado`             TINYINT(1)   NOT NULL DEFAULT 0,
@@ -91,6 +97,43 @@ CREATE TABLE IF NOT EXISTS `familiares` (
   KEY `ix_familiares_version` (`version`),
   KEY `ix_familiares_paciente` (`id_paciente`),
   CONSTRAINT `fk_familiar_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Tarifa de cada caso: lo que paga la familia por hora y qué porcentaje cobra la cuidadora, desde una fecha.
+CREATE TABLE IF NOT EXISTS `tarifas` (
+  `id`                   CHAR(36)      NOT NULL,
+  `id_paciente`          CHAR(36)      NOT NULL,
+  `id_cuidador`          CHAR(36)      NULL,                 -- NULL = vale para cualquier cuidador/a de ese paciente
+  `tipo_guardia`         VARCHAR(30)   NULL,                 -- NULL = vale para cualquier tipo de guardia
+  `valor_hora_familia`   DECIMAL(14,6) NOT NULL,             -- lo que paga la familia por cada hora
+  `porcentaje_cuidadora` DECIMAL(5,2)  NOT NULL,             -- qué parte de eso cobra la cuidadora (el resto es de la agencia)
+  `vigente_desde`        DATE          NOT NULL,             -- desde qué día vale (un aumento es una tarifa nueva)
+  `notas`                VARCHAR(500)  NULL,
+  `actualizado_en`       BIGINT UNSIGNED NOT NULL,
+  `version`              BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`            TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_tarifas_version` (`version`),
+  KEY `ix_tarifas_paciente` (`id_paciente`, `vigente_desde`),
+  CONSTRAINT `fk_tarifa_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `pacientes` (`id`),
+  CONSTRAINT `fk_tarifa_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
+  CONSTRAINT `ck_tarifa_valor` CHECK (`valor_hora_familia` >= 0),
+  CONSTRAINT `ck_tarifa_porcentaje` CHECK (`porcentaje_cuidadora` BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Feriados y puentes (los dos se pagan x2). Nacionales, de CABA o de Provincia según el paciente.
+CREATE TABLE IF NOT EXISTS `feriados` (
+  `id`             CHAR(36)     NOT NULL,
+  `fecha`          DATE         NOT NULL,
+  `nombre`         VARCHAR(120) NOT NULL,
+  `alcance`        ENUM('nacional','CABA','Provincia') NOT NULL DEFAULT 'nacional',
+  `tipo`           ENUM('feriado','puente') NOT NULL DEFAULT 'feriado',   -- los dos se pagan x2
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)   NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_feriados_version` (`version`),
+  KEY `ix_feriados_fecha` (`fecha`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- Pagos hechos (tabla PAGOS de la planilla): a quién, a qué cuenta, cuándo, cuánto y por cuántas horas.
@@ -133,6 +176,10 @@ CREATE TABLE IF NOT EXISTS `guardias` (
   `horas`          DECIMAL(6,2)  NOT NULL DEFAULT 0,   -- la calcula el trigger a partir de ingreso y salida
   `notas`          VARCHAR(500)  NULL,
   `id_pago`        CHAR(36)      NULL,                 -- con qué pago se saldó (NULL = falta pagar)
+  `valor_hora_familia`   DECIMAL(14,6) NULL,           -- lo que paga la familia por hora (copiado de la tarifa)
+  `porcentaje_cuidadora` DECIMAL(5,2)  NULL,           -- % de eso que cobra la cuidadora: valor_hora = valor_hora_familia × % / 100
+  `horas_dobles`   DECIMAL(6,2)  NOT NULL DEFAULT 0,   -- horas dentro de feriados: se pagan otra vez (x2)
+  `pago_al_terminar` TINYINT(1)  NOT NULL DEFAULT 0,   -- 1 = se paga apenas termina (no espera el cierre semanal)
   `actualizado_en` BIGINT UNSIGNED NOT NULL,
   `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
   `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
@@ -184,6 +231,92 @@ CREATE TABLE IF NOT EXISTS `archivos` (
   KEY `ix_archivos_cuidador` (`id_cuidador`, `tipo`),
   CONSTRAINT `fk_archivo_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
   CONSTRAINT `ck_archivo_tamanio` CHECK (`tamanio` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- ---------- Finanzas de la agencia (como una planilla de presupuesto) ----------
+-- Categorías de gasto, con un tope por mes opcional (si se pasa, la app lo pone en rojo).
+CREATE TABLE IF NOT EXISTS `categorias_gasto` (
+  `id`             CHAR(36)      NOT NULL,
+  `nombre`         VARCHAR(80)   NOT NULL,
+  `icono`          VARCHAR(16)   NULL,
+  `tope_mensual`   DECIMAL(14,2) NULL,                 -- NULL = sin tope
+  `orden`          INT           NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_categorias_gasto_version` (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Gastos sueltos (cada uno a su categoría).
+CREATE TABLE IF NOT EXISTS `gastos` (
+  `id`             CHAR(36)      NOT NULL,
+  `fecha`          DATE          NOT NULL,
+  `concepto`       VARCHAR(160)  NOT NULL,
+  `id_categoria`   CHAR(36)      NULL,
+  `monto`          DECIMAL(14,2) NOT NULL,
+  `medio`          VARCHAR(40)   NULL,
+  `notas`          VARCHAR(500)  NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_gastos_version` (`version`),
+  KEY `ix_gastos_fecha` (`fecha`),
+  CONSTRAINT `fk_gasto_categoria` FOREIGN KEY (`id_categoria`) REFERENCES `categorias_gasto` (`id`),
+  CONSTRAINT `ck_gasto_monto` CHECK (`monto` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Gastos fijos: se cargan una vez y valen todos los meses de desde_mes a hasta_mes (NULL = sin fin).
+-- Un cambio de monto cierra la fila vieja y abre una nueva desde ese mes (los meses anteriores no cambian).
+CREATE TABLE IF NOT EXISTS `gastos_fijos` (
+  `id`             CHAR(36)      NOT NULL,
+  `concepto`       VARCHAR(160)  NOT NULL,
+  `id_categoria`   CHAR(36)      NULL,
+  `monto`          DECIMAL(14,2) NOT NULL,
+  `desde_mes`      CHAR(7)       NOT NULL,             -- 'AAAA-MM'
+  `hasta_mes`      CHAR(7)       NULL,                 -- 'AAAA-MM' (incluido)
+  `notas`          VARCHAR(500)  NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_gastos_fijos_version` (`version`),
+  CONSTRAINT `fk_fijo_categoria` FOREIGN KEY (`id_categoria`) REFERENCES `categorias_gasto` (`id`),
+  CONSTRAINT `ck_fijo_monto` CHECK (`monto` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Compras en cuotas: cada mes desde primer_mes toma una cuota, hasta completar cantidad_cuotas.
+CREATE TABLE IF NOT EXISTS `cuotas` (
+  `id`              CHAR(36)      NOT NULL,
+  `concepto`        VARCHAR(160)  NOT NULL,
+  `id_categoria`    CHAR(36)      NULL,
+  `valor_cuota`     DECIMAL(14,2) NOT NULL,
+  `cantidad_cuotas` SMALLINT UNSIGNED NOT NULL,
+  `primer_mes`      CHAR(7)       NOT NULL,            -- 'AAAA-MM'
+  `notas`           VARCHAR(500)  NULL,
+  `actualizado_en`  BIGINT UNSIGNED NOT NULL,
+  `version`         BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`       TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_cuotas_version` (`version`),
+  CONSTRAINT `fk_cuota_categoria` FOREIGN KEY (`id_categoria`) REFERENCES `categorias_gasto` (`id`),
+  CONSTRAINT `ck_cuota_cantidad` CHECK (`cantidad_cuotas` BETWEEN 1 AND 120)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Otros ingresos de la agencia (lo de las guardias se calcula solo con las tarifas).
+CREATE TABLE IF NOT EXISTS `ingresos` (
+  `id`             CHAR(36)      NOT NULL,
+  `fecha`          DATE          NOT NULL,
+  `concepto`       VARCHAR(160)  NOT NULL,
+  `monto`          DECIMAL(14,2) NOT NULL,
+  `notas`          VARCHAR(500)  NULL,
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_ingresos_version` (`version`),
+  KEY `ix_ingresos_fecha` (`fecha`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- Valores generales que comparten todos los celulares (valor de la hora, cuenta de la agencia...).

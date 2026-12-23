@@ -1,4 +1,5 @@
-// explicación del archivo: configuración: tamaño de letra y modo claro/oscuro, sincronización (estado y errores), valor de la hora, día de corte y datos por defecto de los pagos
+// explicación del archivo: configuración: tamaño de letra y modo claro/oscuro, sincronización (estado y errores), feriados,
+// día de corte de las quincenas y datos por defecto de los pagos. El valor de la hora ya no es general: cada paciente tiene su tarifa.
 import React, { useEffect, useState } from 'react';
 import { Text } from '../components/TextoBase';
 import Pantalla, { textoSync } from '../components/Pantalla';
@@ -9,12 +10,12 @@ import { useDatos } from '../context/DatosContext';
 import * as baseLocal from '../services/baseLocal.js';
 import { pedirPermiso } from '../services/avisos.js';
 import { aplicarActualizacion, buscarActualizacion, infoVersion, useActualizacion } from '../services/actualizaciones.js';
-import { MEDIOS_PAGO, dinero, leerNumero, numeroCorto } from '../services/calculos.js';
+import { MEDIOS_PAGO } from '../services/calculos.js';
 
-const NOMBRES_TABLA = { cuidadores: 'Cuidador', pacientes: 'Paciente', familiares: 'Familiar', guardias: 'Guardia', pagos: 'Pago', notas_informe: 'Notas', configuracion: 'Configuración' };
+const NOMBRES_TABLA = { cuidadores: 'Cuidador', pacientes: 'Paciente', familiares: 'Familiar', guardias: 'Guardia', pagos: 'Pago', notas_informe: 'Notas', configuracion: 'Configuración', tarifas: 'Tarifa', feriados: 'Feriado' };
 
 export default function ConfiguracionScreen({ navigation }) {
-  const { config, guardarConfig, servidor, conServidor, sync, sincronizar, vaciarCelular, valorHora, diaCorte } = useDatos();
+  const { config, guardarConfig, servidor, conServidor, sync, sincronizar, vaciarCelular, diaCorte, datos } = useDatos();
   const actualizacion = useActualizacion();
   const version = infoVersion();
   const [valores, setValores] = useState({});
@@ -24,21 +25,18 @@ export default function ConfiguracionScreen({ navigation }) {
 
   useEffect(() => {
     setValores({
-      valor_hora: numeroCorto(valorHora), dia_corte: String(diaCorte), medio_pago: config.medio_pago,
-      concepto_pago: config.concepto_pago, cuenta_agencia: config.cuenta_agencia
+      dia_corte: String(diaCorte), medio_pago: config.medio_pago,
+      concepto_pago: config.concepto_pago, cuenta_agencia: config.cuenta_agencia, nombre_agencia: config.nombre_agencia || ''
     });
   }, [config]);
   useEffect(() => { baseLocal.erroresPendientes().then(setErrores).catch(() => {}); }, [sync]);
 
-  // Si no se tocó el campo, se conserva el valor exacto (100000/24) y no el redondeado que se muestra.
-  const vh = valores.valor_hora === numeroCorto(valorHora) ? valorHora : leerNumero(valores.valor_hora);
   const guardarValores = async () => {
     setAviso('');
     const dia = Number(valores.dia_corte);
-    if (vh === null || vh <= 0) { setAviso('El valor de la hora no es válido. Podés escribir 100000/24.'); return; }
     if (!Number.isInteger(dia) || dia < 1 || dia > 27) { setAviso('El día de corte va de 1 a 27.'); return; }
-    await guardarConfig({ ...valores, valor_hora: vh, dia_corte: dia });
-    setAviso('Guardado. Se aplica a las guardias nuevas (las cargadas conservan su valor).');
+    await guardarConfig({ ...valores, dia_corte: dia });
+    setAviso('Guardado.');
   };
 
   return (
@@ -76,10 +74,10 @@ export default function ConfiguracionScreen({ navigation }) {
 
       <Tarjeta>
         <Texto negrita>Valores de pago</Texto>
-        <Campo etiqueta="Valor de la hora ($):" valor={valores.valor_hora} alCambiar={(v) => setValores({ ...valores, valor_hora: v })} teclado="decimal-pad" placeholder="100000/24" />
-        {vh ? <Texto chico estilo={{ marginTop: -6, marginBottom: 8 }}>{dinero(vh)} la hora · guardia de 12 hs = {dinero(vh * 12)} · 24 hs = {dinero(vh * 24)}</Texto> : null}
-        <Campo etiqueta="Día de corte de la quincena:" valor={valores.dia_corte} alCambiar={(v) => setValores({ ...valores, dia_corte: v })} teclado="number-pad" maximo={2} />
-        <Texto chico estilo={{ marginTop: -6, marginBottom: 8 }}>Quincenas del 1 al {valores.dia_corte || '?'} y del {Number(valores.dia_corte) + 1 || '?'} a fin de mes. El aviso de pagos llega esos días a las 9.</Texto>
+        <Texto chico estilo={{ marginBottom: 8 }}>Ya no hay un valor de hora general: cada paciente tiene su tarifa (lo que paga la familia y el % de la cuidadora) en su ficha.</Texto>
+        <Campo etiqueta="Nombre de la agencia (aparece en los recibos):" valor={valores.nombre_agencia} alCambiar={(v) => setValores({ ...valores, nombre_agencia: v })} />
+        <Campo etiqueta="Día de corte de la quincena (solo para los informes por quincena):" valor={valores.dia_corte} alCambiar={(v) => setValores({ ...valores, dia_corte: v })} teclado="number-pad" maximo={2} />
+        <Texto chico estilo={{ marginTop: -6, marginBottom: 8 }}>Quincenas del 1 al {valores.dia_corte || '?'} y del {Number(valores.dia_corte) + 1 || '?'} a fin de mes. Los pagos a las cuidadoras son semanales (lunes a domingo).</Texto>
         <Fila>
           <Selector etiqueta="Medio por defecto:" valor={valores.medio_pago} opciones={MEDIOS_PAGO} permitirNuevo alCambiar={(v) => setValores({ ...valores, medio_pago: v })} estilo={{ flex: 1 }} />
           <Campo etiqueta="Concepto por defecto:" valor={valores.concepto_pago} alCambiar={(v) => setValores({ ...valores, concepto_pago: v })} estilo={{ flex: 1 }} />
@@ -90,8 +88,14 @@ export default function ConfiguracionScreen({ navigation }) {
       </Tarjeta>
 
       <Tarjeta>
+        <Texto negrita>Feriados (se pagan doble)</Texto>
+        <Texto chico estilo={{ marginBottom: 8 }}>{datos.feriados.length} feriados cargados. Las horas trabajadas en un feriado o puente se pagan x2 a la cuidadora y se cobran x2 a la familia.</Texto>
+        <Boton texto="Ver y cargar feriados" chico alTocar={() => navigation.navigate('Feriados')} estilo={{ alignSelf: 'flex-start' }} />
+      </Tarjeta>
+
+      <Tarjeta>
         <Texto negrita>Avisos</Texto>
-        <Texto chico estilo={{ marginBottom: 8 }}>La app avisa al cierre de cada quincena y una vez por día si hay guardias terminadas sin pagar.</Texto>
+        <Texto chico estilo={{ marginBottom: 8 }}>La app avisa los lunes a las 9 (cerró la semana: cuánto hay para pagar), los viernes a las 9 si quedó algo sin pagar, y una vez por día al abrirla si hay pagos pendientes.</Texto>
         <Boton texto="Permitir avisos" chico alTocar={async () => setAviso((await pedirPermiso()) ? 'Avisos activados.' : 'El celular no dio permiso. Activalos en los ajustes de la app.')} estilo={{ alignSelf: 'flex-start' }} />
       </Tarjeta>
 

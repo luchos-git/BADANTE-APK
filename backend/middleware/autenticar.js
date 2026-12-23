@@ -4,6 +4,7 @@
 // Sin la clave, nadie que encuentre la dirección del servidor puede leer ni cambiar los datos.
 import crypto from 'node:crypto';
 import { ErrorHttp } from '../config/utiles.js';
+import { revisarPuertaDirectoras } from '../services/seguridad.js';
 
 export const claveServidor = () => {
   const c = process.env.CLAVE_APP;
@@ -18,8 +19,10 @@ const iguales = (a, b) => {
   return crypto.timingSafeEqual(x, y);
 };
 
-export const autenticar = (req, res, next) => {
+export const autenticar = async (req, res, next) => {
   try {
+    // La llave de una cuidadora acá es una intrusión, aunque también traiga la clave de la app (ver services/seguridad.js).
+    if (await revisarPuertaDirectoras(req)) throw new ErrorHttp(403, 'No tenés permiso para entrar acá');
     const clave = String(req.get('x-clave-app') || '').trim();
     if (!clave || !iguales(clave, claveServidor())) throw new ErrorHttp(401, 'La clave de la app no coincide con la del servidor');
     next();

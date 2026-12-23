@@ -7,8 +7,8 @@ import * as baseLocal from '../services/baseLocal.js';
 import * as api from '../services/api.js';
 import { crearSincronizador } from '../services/sincronizacion.js';
 import { buscarActualizacion } from '../services/actualizaciones.js';
-import { avisarPendientesAhora, pedirPermiso, programarAvisosDePago } from '../services/avisos.js';
-import { DIA_CORTE_INICIAL, VALOR_HORA_INICIAL, horasDeGuardia, hoy, leerNumero, pagosPendientes } from '../services/calculos.js';
+import { avisarPendientesAhora, avisarSeguridad, pedirPermiso, programarAvisosDePago } from '../services/avisos.js';
+import { DIA_CORTE_INICIAL, VALOR_HORA_INICIAL, horasDeGuardia, horasEnFeriado, hoy, leerNumero, pagosPendientes } from '../services/calculos.js';
 
 const DatosContext = createContext(null);
 const CINCO_MINUTOS = 5 * 60_000;
@@ -16,12 +16,25 @@ const CINCO_MINUTOS = 5 * 60_000;
 export function DatosProvider({ children }) {
   const [listo, setListo] = useState(false);
   const [errorInicio, setErrorInicio] = useState('');
-  const [todo, setTodo] = useState({ configuracion: [], cuidadores: [], pacientes: [], familiares: [], pagos: [], guardias: [], notas_informe: [], archivos: [] });
+  const [todo, setTodo] = useState({ configuracion: [], cuidadores: [], pacientes: [], familiares: [], tarifas: [], feriados: [], pagos: [], guardias: [], notas_informe: [], archivos: [], categorias_gasto: [], gastos: [], gastos_fijos: [], cuotas: [], ingresos: [] });
   const [fotos, setFotos] = useState({}); // id del cuidador -> foto lista para mostrar (data:image/...)
   const [config, setConfig] = useState({});
   const [sync, setSync] = useState({ fase: 'inactivo', pendientes: 0 });
   const [ahora, setAhora] = useState(new Date());
+  const [seguridad, setSeguridad] = useState({ activo: false, alertas: [] }); // app de cuidadoras: si está prendida y sus alertas
+  const [alertasOcultas, setAlertasOcultas] = useState([]);                  // "Ver después": hasta que se vuelva a abrir la app
   const motor = useRef(null);
+
+  // Llega con cada sincronización. Se guarda en el celular para que la advertencia aparezca aunque después no haya internet.
+  const recibirSeguridad = useCallback(async (nueva) => {
+    setSeguridad(nueva);
+    await baseLocal.escribirMeta('seguridad', JSON.stringify(nueva));
+    const ultimo = Number(await baseLocal.leerMeta('seguridad_ultimo_aviso', '0')) || 0;
+    const sinAvisar = nueva.alertas.filter((a) => a.id > ultimo);
+    if (!sinAvisar.length) return;
+    await baseLocal.escribirMeta('seguridad_ultimo_aviso', Math.max(...sinAvisar.map((a) => a.id)));
+    for (const a of sinAvisar) await avisarSeguridad(a);
+  }, []);
 
   const recargar = useCallback(async () => {
     const [datos, conf] = await Promise.all([baseLocal.leerTodo({ conEliminados: true }), baseLocal.leerConfiguracion()]);
@@ -43,9 +56,13 @@ export function DatosProvider({ children }) {
     (async () => {
       try {
         await baseLocal.abrirBase();
-        motor.current = crearSincronizador({ alCambiarEstado: setSync, alRecibirDatos: () => recargar() });
+        motor.current = crearSincronizador({ alCambiarEstado: setSync, alRecibirDatos: () => recargar(), alRecibirSeguridad: (s) => recibirSeguridad(s).catch(() => {}) });
         await motor.current.iniciar();
         await recargar();
+        try {
+          const guardada = JSON.parse(await baseLocal.leerMeta('seguridad', 'null'));
+          if (guardada) setSeguridad(guardada);
+        } catch { /* se vuelve a leer en la próxima sincronización */ }
         if (cancelado) return;
         setListo(true);
         motor.current.sincronizar('inicio');
@@ -82,6 +99,14 @@ export function DatosProvider({ children }) {
       guardias: activos(todo.guardias).sort((a, b) => (a.ingreso < b.ingreso ? 1 : -1)),
       notas_informe: activos(todo.notas_informe),
       archivos: activos(todo.archivos || []),
+      tarifas: activos(todo.tarifas || []).sort((a, b) => (a.vigente_desde < b.vigente_desde ? 1 : -1)),
+      feriados: activos(todo.feriados || []).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)),
+      // Finanzas de la agencia
+      categorias_gasto: activos(todo.categorias_gasto || []).sort((a, b) => (Number(a.orden || 0) - Number(b.orden || 0)) || a.nombre.localeCompare(b.nombre)),
+      gastos: activos(todo.gastos || []).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)),
+      gastos_fijos: activos(todo.gastos_fijos || []),
+      cuotas: activos(todo.cuotas || []),
+      ingresos: activos(todo.ingresos || []).sort((a, b) => (a.fecha < b.fecha ? 1 : -1)),
       // Incluye las bajas: sirve para mostrar nombres en guardias y pagos viejos.
       todosCuidadores: todo.cuidadores,
       todosPacientes: todo.pacientes
@@ -97,14 +122,15 @@ export function DatosProvider({ children }) {
     if (!listo) return undefined;
     const t = setTimeout(async () => {
       if (!(await pedirPermiso())) return;
-      await programarAvisosDePago(pendientes, { diaCorte });
+      const vivos = { guardias: datos.guardias, cuidadores: datos.todosCuidadores.filter((c) => !c.eliminado) };
+      await programarAvisosDePago((fecha) => pagosPendientes(vivos, fecha));
       const ultimo = await baseLocal.leerMeta('aviso_pendientes_dia', '');
       if (pendientes.cantidad && ultimo !== hoy()) {
         if (await avisarPendientesAhora(pendientes)) await baseLocal.escribirMeta('aviso_pendientes_dia', hoy());
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [listo, pendientes.total, pendientes.cantidad, diaCorte]);
+  }, [listo, pendientes.total, pendientes.cantidad, datos]);
 
   // ---------- escritura ----------
   const despuesDeGuardar = useCallback(async () => {
@@ -112,19 +138,54 @@ export function DatosProvider({ children }) {
     motor.current?.programar();
   }, [recargar]);
 
-  const prepararFila = (tabla, fila) => (tabla === 'guardias' ? { ...fila, horas: horasDeGuardia(fila) } : fila);
+  // Guardias: horas y horas en feriado (x2) se calculan al guardar, con los feriados que tocan según el paciente (CABA o Provincia).
+  const jurisdiccionDe = useCallback((idPaciente) => todo.pacientes.find((p) => p.id === idPaciente)?.jurisdiccion || null, [todo.pacientes]);
+  const feriadosActivos = useMemo(() => (todo.feriados || []).filter((f) => !f.eliminado), [todo.feriados]);
+  const prepararFila = (tabla, fila) => {
+    if (tabla !== 'guardias' || fila.eliminado) return fila;
+    // Si llega solo una parte (por ejemplo { id, id_pago }), se calcula con la guardia completa.
+    const completa = { ...(todo.guardias.find((g) => g.id === fila.id) || {}), ...fila };
+    if (!completa.ingreso) return fila;
+    return { ...fila, horas: horasDeGuardia(completa), horas_dobles: horasEnFeriado(completa, feriadosActivos, jurisdiccionDe(completa.id_paciente)) };
+  };
+  // Si cambia un feriado (o la jurisdicción de un paciente), se recalculan las guardias que todavía no se pagaron.
+  const guardiasARecalcular = (feriados, pacientes) => {
+    const jur = (id) => pacientes.find((p) => p.id === id)?.jurisdiccion || null;
+    const activos = feriados.filter((f) => !f.eliminado);
+    return todo.guardias
+      .filter((g) => !g.eliminado && !g.id_pago && g.salida)
+      .map((g) => ({ g, dobles: horasEnFeriado(g, activos, jur(g.id_paciente)) }))
+      .filter(({ g, dobles }) => Number(g.horas_dobles || 0) !== dobles)
+      .map(({ g, dobles }) => ({ tabla: 'guardias', datos: { id: g.id, horas_dobles: dobles } }));
+  };
+
+  // Lo que hay que recalcular después de guardar feriados o pacientes (las guardias impagas afectadas).
+  const recalculos = (lista) => {
+    if (!lista.some(({ tabla }) => tabla === 'feriados' || tabla === 'pacientes')) return [];
+    const unir = (actuales, tabla) => {
+      const cambios = lista.filter((x) => x.tabla === tabla).map((x) => x.datos);
+      const mapa = new Map(actuales.map((f) => [f.id, f]));
+      for (const c of cambios) mapa.set(c.id, { ...(mapa.get(c.id) || {}), ...c });
+      return [...mapa.values()];
+    };
+    return guardiasARecalcular(unir(todo.feriados || [], 'feriados'), unir(todo.pacientes, 'pacientes'));
+  };
 
   const guardar = useCallback(async (tabla, fila) => {
-    const r = await baseLocal.guardar(tabla, prepararFila(tabla, fila));
+    const extra = recalculos([{ tabla, datos: fila }]);
+    const r = extra.length
+      ? (await baseLocal.guardarVarios([{ tabla, datos: prepararFila(tabla, fila) }, ...extra]))[0]
+      : await baseLocal.guardar(tabla, prepararFila(tabla, fila));
     await despuesDeGuardar();
     return r;
-  }, [despuesDeGuardar]);
+  }, [despuesDeGuardar, todo, feriadosActivos]);
 
   const guardarVarios = useCallback(async (lista) => {
-    const r = await baseLocal.guardarVarios(lista.map(({ tabla, datos: d }) => ({ tabla, datos: prepararFila(tabla, d) })));
+    const extra = recalculos(lista.filter((x) => x.datos.id));
+    const r = await baseLocal.guardarVarios([...lista.map(({ tabla, datos: d }) => ({ tabla, datos: prepararFila(tabla, d) })), ...extra]);
     await despuesDeGuardar();
     return r;
-  }, [despuesDeGuardar]);
+  }, [despuesDeGuardar, todo, feriadosActivos]);
 
   const eliminar = useCallback(async (tabla, id) => {
     const lista = [{ tabla, datos: { id, eliminado: 1 } }];
@@ -140,6 +201,8 @@ export function DatosProvider({ children }) {
     if (tabla === 'cuidadores' && todo.guardias.some((g) => g.id_cuidador === id && !g.eliminado)) {
       lista[0] = { tabla, datos: { id, activo: 0 } };
     }
+    // Al borrar un feriado, las guardias sin pagar de ese día dejan de contarse x2.
+    if (tabla === 'feriados') lista.push(...recalculos(lista));
     await baseLocal.guardarVarios(lista);
     await despuesDeGuardar();
   }, [todo, despuesDeGuardar]);
@@ -197,6 +260,16 @@ export function DatosProvider({ children }) {
     motor.current?.sincronizar('inicio');
   }, [recargar]);
 
+  // ---------- alertas de la app de cuidadoras ----------
+  const alertas = useMemo(() => seguridad.alertas.filter((a) => !alertasOcultas.includes(a.id)), [seguridad, alertasOcultas]);
+  const verAlertasDespues = useCallback(() => setAlertasOcultas(seguridad.alertas.map((a) => a.id)), [seguridad]);
+  // Después de resolverla en el servidor se saca de este celular. Al desbloquear se cierran todas las de esa cuidadora.
+  const resolverAlerta = useCallback(async (alerta, soloEsta) => {
+    const nueva = { ...seguridad, alertas: seguridad.alertas.filter((a) => (soloEsta ? a.id !== alerta.id : a.id_cuidador !== alerta.id_cuidador)) };
+    setSeguridad(nueva);
+    await baseLocal.escribirMeta('seguridad', JSON.stringify(nueva));
+  }, [seguridad]);
+
   // ---------- ayudas para las pantallas ----------
   const ayudas = useMemo(() => {
     const nombreDe = (lista) => {
@@ -216,7 +289,9 @@ export function DatosProvider({ children }) {
       antecedentesDe: (id) => datos.archivos.find((a) => a.id_cuidador === id && a.tipo === 'antecedentes') || null,
       recomendacionesDe: (id) => datos.archivos.filter((a) => a.id_cuidador === id && a.tipo === 'recomendacion').sort((a, b) => b.actualizado_en - a.actualizado_en),
       archivoPorId: (id) => datos.archivos.find((a) => a.id === id) || null,
-      fotoDe: (id) => fotos[id] || null
+      fotoDe: (id) => fotos[id] || null,
+      tarifasDe: (idPaciente) => datos.tarifas.filter((t) => t.id_paciente === idPaciente),
+      jurisdiccionDe: (idPaciente) => datos.todosPacientes.find((p) => p.id === idPaciente)?.jurisdiccion || null
     };
   }, [datos, fotos]);
 
@@ -226,6 +301,7 @@ export function DatosProvider({ children }) {
     guardar, guardarVarios, eliminar, guardarConfig, recargar, guardarCv, guardarDocumento, descargarDocumento, quitarArchivo, contenidoDe,
     sincronizar: (motivo) => motor.current?.sincronizar(motivo),
     vaciarCelular,
+    conCuentas: seguridad.activo, alertas, resolverAlerta, verAlertasDespues,
     plataforma: Platform.OS
   };
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>;

@@ -10,7 +10,7 @@ const router = Router();
 // GET /api/datos/:tabla?buscar=texto  -> filas activas de cuidadores, pacientes, familiares, pagos, guardias...
 router.get('/datos/:tabla', async (req, res) => {
   const tabla = req.params.tabla;
-  if (!TABLAS[tabla]) throw new ErrorHttp(404, 'No existe esa tabla');
+  if (!Object.hasOwn(TABLAS, tabla)) throw new ErrorHttp(404, 'No existe esa tabla');
   const buscar = texto(req.query.buscar, 'buscar', { max: 80, opcional: true });
   const tieneNombre = 'nombre_completo' in TABLAS[tabla].columnas;
   const [filas] = await pool.query(

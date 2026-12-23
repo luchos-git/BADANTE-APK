@@ -8,7 +8,7 @@ import { colores, fuenteTitulo, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { guardiaActual, rangoGuardia } from '../services/calculos.js';
 
-const limpiarTelefono = (t) => String(t || '').replace(/[^\d+]/g, '');
+const limpiarTelefono = (t) => String(t || '').replace(/[^\d+*#]/g, '');
 
 export default function LlamadaScreen({ navigation, route }) {
   const { datos, familiaresDe, guardiasDePaciente, nombreCuidador, ahora } = useDatos();
@@ -36,6 +36,12 @@ export default function LlamadaScreen({ navigation, route }) {
           <Texto estilo={{ marginBottom: 10 }}>Este paciente no tiene familiares con teléfono. Cargalos en Más info o en Familias.</Texto>
         )}
         <Boton texto="LLAMAR A FAMILIA" variante="rojo" desactivado={!numero} alTocar={() => Linking.openURL(`tel:${numero}`)} estilo={{ alignSelf: 'center', marginVertical: 18 }} />
+        {p.emergencia_telefono ? (
+          <>
+            <Boton texto="LLAMAR A EMERGENCIAS" variante="rojo" alTocar={() => Linking.openURL(`tel:${limpiarTelefono(p.emergencia_telefono)}`)} estilo={{ alignSelf: 'center' }} />
+            <Texto chico estilo={{ textAlign: 'center', marginTop: 4 }}>{[p.emergencia_servicio, p.obra_social && `Obra social: ${p.obra_social}`, p.nro_afiliado && `Afiliado ${p.nro_afiliado}`].filter(Boolean).join(' · ')}</Texto>
+          </>
+        ) : null}
         <Boton texto="Cancelar" variante="rojo" grande alTocar={() => navigation.goBack()} estilo={{ alignSelf: 'center', marginTop: 30, paddingHorizontal: 36 }} />
       </Tarjeta>
     </Pantalla>

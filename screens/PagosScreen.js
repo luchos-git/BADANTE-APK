@@ -7,7 +7,7 @@ import SelectorMes from '../components/SelectorMes';
 import { Boton, EtiquetaEstado, Fila, ModalTexto, Tarjeta, Texto, Titulo, Vacio } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { dinero, estadoGuardia, fechaLarga, numeroCorto, rangoGuardia } from '../services/calculos.js';
+import { desgloseHoras, dinero, estadoGuardia, fechaLarga, numeroCorto, rangoGuardia } from '../services/calculos.js';
 
 const dos = (n) => String(n).padStart(2, '0');
 
@@ -67,13 +67,16 @@ export default function PagosScreen({ navigation, route }) {
 
       {pestania === 'pagar' ? (
         <View>
+          <Texto chico estilo={{ textAlign: 'center', marginBottom: 8 }}>
+            Pago semanal: la semana va de lunes a domingo, cierra el domingo a las 23:59 y se paga de miércoles a viernes. Acá aparecen las semanas ya cerradas y las guardias que se pagan al terminar.
+          </Texto>
           {pendientes.cantidad ? (
             <Texto estilo={{ color: colores.texto, marginBottom: 8, textAlign: 'center' }}>Total a pagar: {dinero(pendientes.total)}</Texto>
-          ) : <Vacio texto="No hay pagos pendientes: todas las guardias terminadas están pagadas." />}
+          ) : <Vacio texto="No hay pagos pendientes de semanas cerradas." />}
           {pendientes.filas.map((f) => (
             <Tarjeta key={f.cuidador.id}>
-              <Texto negrita>{f.cuidador.nombre_completo}</Texto>
-              <Texto chico>{f.guardias.length} guardia(s) · {numeroCorto(f.horas)} hs · desde {fechaLarga(f.guardias[0].ingreso)}</Texto>
+              <Texto negrita>{f.cuidador.nombre_completo}{f.cuidador.forma_pago === 'al_terminar' ? ' (se paga al terminar)' : ''}</Texto>
+              <Texto chico>{f.guardias.length} guardia(s) · {numeroCorto(f.horas)} hs ({desgloseHoras(f.horas)}) · desde {fechaLarga(f.guardias[0].ingreso)}</Texto>
               {f.cuidador.cuenta_banco || f.cuidador.alias_pago ? <Texto chico>{[f.cuidador.cuenta_banco, f.cuidador.alias_pago].filter(Boolean).join(' · ')}</Texto> : null}
               <Fila estilo={{ marginTop: 6 }}>
                 <Texto negrita>{dinero(f.importe)}</Texto>

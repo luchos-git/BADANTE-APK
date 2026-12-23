@@ -1,12 +1,14 @@
-// explicación del archivo: alta, perfil y edición de un paciente con sus familiares (todo en un solo formulario)
+// explicación del archivo: alta, perfil y edición de un paciente con sus familiares (todo en un solo formulario),
+// su obra social (para saber a qué emergencias llamar), la jurisdicción (feriados de CABA o Provincia) y sus tarifas.
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { GENEROS, ROLES_FAMILIARES, leerNumero } from '../services/calculos.js';
+import { GENEROS, JURISDICCIONES, ROLES_FAMILIARES, leerNumero } from '../services/calculos.js';
+import TarifasPaciente from '../components/TarifasPaciente';
 import { nuevoId } from '../services/ids.js';
 
 const familiarVacio = () => ({ id: nuevoId(), nombre_completo: '', telefono: '', telefono_alt: '', localidad: null, rol_familiar: null, principal: 0, nuevo: true });
@@ -18,6 +20,7 @@ export default function PacienteScreen({ navigation, route }) {
   const [editando, setEditando] = useState(esNuevo);
   const [p, setP] = useState(() => ({
     nombre_completo: '', edad: '', altura: '', localidad: null, genero: null, condicion_tratamiento: '', descripcion: '', id_cuidador: null,
+    obra_social: '', nro_afiliado: '', emergencia_servicio: '', emergencia_telefono: '', jurisdiccion: null,
     ...(existente || {}),
     altura: existente?.altura ? Number(existente.altura).toFixed(2).replace('.', ',') : ''
   }));
@@ -116,6 +119,22 @@ export default function PacienteScreen({ navigation, route }) {
         <Campo etiqueta="Descripción:" valor={p.descripcion} alCambiar={cambiar('descripcion')} multilinea editable={editando}
           placeholder="Personalidad, gustos, actitud, afección médica…" />
         <Selector etiqueta="Cuidador/a:" valor={p.id_cuidador} opciones={cuidadores} alCambiar={cambiar('id_cuidador')} editable={editando} />
+        <Selector etiqueta="Jurisdicción (para saber qué feriados locales le tocan):" valor={p.jurisdiccion} opciones={JURISDICCIONES} alCambiar={cambiar('jurisdiccion')} editable={editando} />
+
+        <View style={{ height: 2, backgroundColor: colores.oscuro, marginVertical: 8 }} />
+        <Text style={{ fontSize: letra(16), color: colores.texto, fontWeight: '700', marginBottom: 6 }}>Obra social y emergencias</Text>
+        <Fila>
+          <Campo etiqueta="Obra social:" valor={p.obra_social} alCambiar={cambiar('obra_social')} editable={editando} estilo={{ flex: 1 }} />
+          <Campo etiqueta="N° de afiliado:" valor={p.nro_afiliado} alCambiar={cambiar('nro_afiliado')} editable={editando} estilo={{ flex: 1 }} />
+        </Fila>
+        <Fila>
+          <Campo etiqueta="Servicio de emergencias (ambulancia):" valor={p.emergencia_servicio} alCambiar={cambiar('emergencia_servicio')} editable={editando} placeholder="Ej: el de su obra social" estilo={{ flex: 1 }} />
+          <Campo etiqueta="Teléfono de emergencias:" valor={p.emergencia_telefono} alCambiar={cambiar('emergencia_telefono')} teclado="phone-pad" editable={editando} estilo={{ flex: 1 }} />
+        </Fila>
+        {!editando && p.emergencia_telefono ? (
+          <Boton texto={`LLAMAR A EMERGENCIAS${p.emergencia_servicio ? ` (${p.emergencia_servicio})` : ''}`} variante="rojo"
+            alTocar={() => Linking.openURL(`tel:${String(p.emergencia_telefono).replace(/[^\d+*#]/g, '')}`)} estilo={{ marginBottom: 10 }} />
+        ) : null}
 
         {error ? <Text style={{ color: colores.rojo, backgroundColor: colores.blanco, padding: 6, borderRadius: 6, marginBottom: 8 }}>{error}</Text> : null}
         {editando ? (
@@ -130,6 +149,12 @@ export default function PacienteScreen({ navigation, route }) {
           </Fila>
         )}
       </Tarjeta>
+
+      {!esNuevo ? (
+        <Tarjeta>
+          <TarifasPaciente idPaciente={existente.id} />
+        </Tarjeta>
+      ) : null}
 
       {!esNuevo ? (
         <Boton texto="+ Nueva guardia para este paciente" variante="claro" alTocar={() => navigation.navigate('Guardia', { id_paciente: existente.id })} />

@@ -1,4 +1,4 @@
-// explicación del archivo: pantalla principal (menú con Cuidadores, Pacientes, Pagos, Familias e Informes)
+// explicación del archivo: pantalla principal (menú con Cuidadores, Pacientes, Pagos, Familias, Finanzas e Informes)
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/TextoBase';
@@ -42,6 +42,7 @@ export default function InicioScreen({ navigation }) {
         <Enlace texto="Pacientes" destino="Pacientes" />
         <Enlace texto="Pagos" destino="Pagos" />
         <Enlace texto="Familias" destino="Familias" />
+        <Enlace texto="Finanzas" destino="Finanzas" />
       </View>
 
       <TouchableOpacity onPress={() => navigation.navigate('Informes')} style={estilos.informes} accessibilityRole="button">

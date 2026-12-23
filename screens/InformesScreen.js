@@ -1,4 +1,5 @@
-// explicación del archivo: lista de informes por quincena (1 a 16 y 17 a fin de mes) con Notas, Agregar y Más info
+// explicación del archivo: lista de informes por semana (lunes a domingo, como se paga) o por quincena (1 a 16 y 17 a fin de mes),
+// con Notas (solo quincenas), Agregar y Más info
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { Text } from '../components/TextoBase';
@@ -14,10 +15,17 @@ export default function InformesScreen({ navigation }) {
   const [filtro, setFiltro] = useState({ anio: null, mes: null, dia: null });
   const [notas, setNotas] = useState(null);
   const [agregar, setAgregar] = useState(null);
+  const [modo, setModo] = useState('semana');
 
-  const informes = useMemo(() => listarInformes(datos.guardias, datos.pagos, { diaCorte, ahora })
-    .filter((q) => !filtro.anio || (q.anio === filtro.anio && q.mes === filtro.mes))
-    .filter((q) => !filtro.dia || (q.quincena === 1 ? filtro.dia <= diaCorte : filtro.dia > diaCorte)), [datos, diaCorte, filtro, ahora]);
+  const dos = (n) => String(n).padStart(2, '0');
+  const informes = useMemo(() => listarInformes(datos.guardias, datos.pagos, { diaCorte, ahora, modo })
+    // Semanas: entra si alguno de sus días cae en el mes (o el día) elegido.
+    .filter((q) => !filtro.anio || (q.semana
+      ? (filtro.dia
+        ? `${filtro.anio}-${dos(filtro.mes)}-${dos(filtro.dia)}` >= q.desde && `${filtro.anio}-${dos(filtro.mes)}-${dos(filtro.dia)}` <= q.hasta
+        : q.desde.slice(0, 7) <= `${filtro.anio}-${dos(filtro.mes)}` && q.hasta.slice(0, 7) >= `${filtro.anio}-${dos(filtro.mes)}`)
+      : (q.anio === filtro.anio && q.mes === filtro.mes && (!filtro.dia || (q.quincena === 1 ? filtro.dia <= diaCorte : filtro.dia > diaCorte))))),
+  [datos, diaCorte, filtro, ahora, modo]);
 
   const guardarNotas = async (texto) => {
     await guardar('notas_informe', { id: notas.id, anio: notas.anio, mes: notas.mes, quincena: notas.quincena, notas: texto });
@@ -27,6 +35,13 @@ export default function InformesScreen({ navigation }) {
   return (
     <Pantalla>
       <Titulo recuadro>Informes</Titulo>
+      <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+        {[['semana', 'Por semana'], ['quincena', 'Por quincena']].map(([id, texto]) => (
+          <Pressable key={id} onPress={() => setModo(id)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: modo === id ? colores.blanco : colores.oscuro }}>
+            <Text style={{ textAlign: 'center', color: modo === id ? colores.acento : colores.sobreOscuro, fontSize: letra(14) }}>{texto}</Text>
+          </Pressable>
+        ))}
+      </View>
       <SelectorMes valor={filtro} alCambiar={setFiltro} ahora={ahora} conTodos />
       <View style={{ height: 2, backgroundColor: colores.oscuro, marginBottom: 12, width: '85%', alignSelf: 'center' }} />
       {filtro.anio ? (
@@ -42,7 +57,7 @@ export default function InformesScreen({ navigation }) {
               {r.totales.guardias} guardias · {numeroCorto(r.totales.horas)} hs · {dinero(r.totales.importe)}{r.totales.saldo > 0 ? ` · falta pagar ${dinero(r.totales.saldo)}` : ''}
             </Texto>
             <Fila separar={false} estilo={{ justifyContent: 'center' }}>
-              <Boton texto="Notas" chico variante={notasInforme(q.id) ? 'claro' : 'oscuro'} alTocar={() => setNotas(q)} />
+              {!q.semana ? <Boton texto="Notas" chico variante={notasInforme(q.id) ? 'claro' : 'oscuro'} alTocar={() => setNotas(q)} /> : null}
               <Boton texto="Agregar" chico alTocar={() => setAgregar(q)} />
               <Boton texto="Más info" chico alTocar={() => navigation.navigate('Informe', { quincena: q })} />
             </Fila>
@@ -59,7 +74,7 @@ export default function InformesScreen({ navigation }) {
             <Text style={[estilos.titulo, { fontSize: letra(20), marginBottom: 12 }]}>Agregar a {agregar?.titulo}</Text>
             <Boton texto="Una guardia" alTocar={() => { const q = agregar; setAgregar(null); navigation.navigate('Guardia', { fecha: q.desde }); }} estilo={{ marginBottom: 8 }} />
             <Boton texto="Un pago" alTocar={() => { setAgregar(null); navigation.navigate('Pago', {}); }} estilo={{ marginBottom: 8 }} />
-            <Boton texto="Una nota" alTocar={() => { const q = agregar; setAgregar(null); setNotas(q); }} estilo={{ marginBottom: 8 }} />
+            {!agregar?.semana ? <Boton texto="Una nota" alTocar={() => { const q = agregar; setAgregar(null); setNotas(q); }} estilo={{ marginBottom: 8 }} /> : null}
             <Boton texto="Cerrar" variante="claro" alTocar={() => setAgregar(null)} />
           </View>
         </Pressable>

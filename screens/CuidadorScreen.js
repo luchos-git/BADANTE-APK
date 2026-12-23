@@ -1,27 +1,36 @@
 // explicación del archivo: perfil del cuidador/a ("Más info"): datos, CV, contador de horas, editar y eliminar; abajo, "Asignar guardia" y sus guardias
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
 import FormCuidador from '../components/FormCuidador';
+import CuentaCuidadora from '../components/CuentaCuidadora';
 import CvCuidador, { FotoCuidador } from '../components/CvCuidador';
 import { Boton, Campo, EtiquetaEstado, Fila, ModalConfirmar, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores, espacio } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import {
-  dinero, estadoDePersona, estadoGuardia, guardiaActual, guardiaParaPagar, horasDeGuardia,
+  dinero, estadoDePersona, estadoGuardia, guardiaActual, guardiaParaPagar, horasDeGuardia, importeDeGuardia,
   numeroCorto, periodoMes, enPeriodo, rangoGuardia
 } from '../services/calculos.js';
+import { leerCuentas } from '../services/cuentas.js';
 
 const Dato = ({ etiqueta, valor, ancho = 1 }) => (
   <Campo etiqueta={etiqueta} valor={valor ?? ''} editable={false} estilo={{ flex: ancho }} />
 );
 
 export default function CuidadorScreen({ navigation, route }) {
-  const { datos, guardiasDeCuidador, nombrePaciente, localidades, guardar, eliminar, ahora, guardarCv } = useDatos();
+  const { datos, guardiasDeCuidador, nombrePaciente, localidades, guardar, eliminar, ahora, guardarCv, conCuentas } = useDatos();
   const c = datos.cuidadores.find((x) => x.id === route.params?.id);
   const [editando, setEditando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  // Cuenta para la app de cuidadoras (se lee del servidor): undefined = buscando, null = no tiene, false = no se pudo leer.
+  const [cuenta, setCuenta] = useState(undefined);
+  const cargarCuenta = useCallback(async () => {
+    if (!conCuentas || !c?.id) return;
+    try { setCuenta((await leerCuentas()).cuentas.find((x) => x.id_cuidador === c.id) || null); } catch { setCuenta(false); }
+  }, [conCuentas, c?.id]);
+  useEffect(() => { cargarCuenta(); }, [cargarCuenta]);
   const guardias = c ? guardiasDeCuidador(c.id) : [];
   const actual = guardiaActual(guardias, ahora);
 
@@ -30,7 +39,7 @@ export default function CuidadorScreen({ navigation, route }) {
     const horasMes = guardias.filter((g) => enPeriodo(g.ingreso, mes)).reduce((s, g) => s + horasDeGuardia(g), 0);
     const total = guardias.reduce((s, g) => s + horasDeGuardia(g), 0);
     const aPagar = guardias.filter((g) => guardiaParaPagar(g, ahora));
-    const importe = aPagar.reduce((s, g) => s + horasDeGuardia(g) * Number(g.valor_hora || 0), 0);
+    const importe = aPagar.reduce((s, g) => s + importeDeGuardia(g), 0);
     return { horasMes, total, aPagar: aPagar.length, importe };
   }, [guardias, ahora]);
 
@@ -85,6 +94,17 @@ export default function CuidadorScreen({ navigation, route }) {
           <Boton texto="Editar" grande alTocar={() => setEditando(true)} />
         </Fila>
       </Tarjeta>
+
+      {conCuentas ? (
+        <>
+          <Titulo>Cuenta para su app</Titulo>
+          <Tarjeta>
+            {cuenta === undefined ? <Texto chico>Buscando su cuenta…</Texto> : null}
+            {cuenta === false ? <Texto chico>Para ver su cuenta hace falta internet.</Texto> : null}
+            {cuenta === null || cuenta ? <CuentaCuidadora cuidador={c} cuenta={cuenta} alCambiar={cargarCuenta} /> : null}
+          </Tarjeta>
+        </>
+      ) : null}
 
       {/* Asignar guardia va aparte, abajo del perfil, para no mezclarlo con los datos del cuidador/a. */}
       <Titulo>Guardias</Titulo>

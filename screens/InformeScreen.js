@@ -1,4 +1,4 @@
-// explicación del archivo: detalle de un informe (quincena o mes): resumen por cuidador, guardias, tabla PAGOS y PDF para compartir
+// explicación del archivo: detalle de un informe (semana, quincena o mes): resumen por cuidador, guardias, tabla PAGOS y PDF para compartir
 import React, { useMemo, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/TextoBase';
@@ -6,7 +6,7 @@ import Pantalla from '../components/Pantalla';
 import { Boton, EtiquetaEstado, Fila, ModalTexto, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { dinero, estadoGuardia, fechaLarga, importeDeGuardia, horasDeGuardia, numeroCorto, periodoMes, rangoGuardia, resumenPeriodo } from '../services/calculos.js';
+import { desgloseHoras, dinero, estadoGuardia, fechaLarga, horasDobles, importeDeGuardia, importeFamilia, horasDeGuardia, numeroCorto, periodoMes, rangoGuardia, resumenPeriodo } from '../services/calculos.js';
 import { compartirInforme } from '../services/pdf.js';
 import { armarExcelInforme, MIME_EXCEL } from '../services/excelInforme.js';
 import { aBase64 } from '../services/base64.js';
@@ -20,8 +20,9 @@ export default function InformeScreen({ navigation, route }) {
   const { datos, nombreCuidador, nombrePaciente, notasInforme, guardar, ahora, descargarDocumento } = useDatos();
   const periodo = route.params?.quincena || periodoMes(route.params.mes.anio, route.params.mes.mes);
   const esMes = !route.params?.quincena;
+  const esSemana = Boolean(periodo.semana);   // las semanas no tienen notas propias (las notas son por quincena)
   const r = useMemo(() => resumenPeriodo({ guardias: datos.guardias, pagos: datos.pagos, cuidadores: datos.todosCuidadores }, periodo), [datos, periodo.id]);
-  const notas = esMes ? [1, 2].map((q) => notasInforme(`${periodo.id}-${q}`)).filter(Boolean).join('\n\n') : notasInforme(periodo.id);
+  const notas = esSemana ? '' : esMes ? [1, 2].map((q) => notasInforme(`${periodo.id}-${q}`)).filter(Boolean).join('\n\n') : notasInforme(periodo.id);
   const [generando, setGenerando] = useState(false);
   const [mensaje, setMensaje] = useState('');
   const [editarNotas, setEditarNotas] = useState(false);
@@ -69,7 +70,9 @@ export default function InformeScreen({ navigation, route }) {
 
       <Tarjeta>
         <Fila><Texto>Guardias: {r.totales.guardias}</Texto><Texto>Horas: {numeroCorto(r.totales.horas)}</Texto></Fila>
-        <Fila><Texto>Total: {dinero(r.totales.importe)}</Texto><Texto>Pagado: {dinero(r.totales.pagado)}</Texto></Fila>
+        {r.totales.horas_dobles ? <Texto chico>Incluye {numeroCorto(r.totales.horas_dobles)} hs de feriado que se pagan doble.</Texto> : null}
+        <Fila><Texto>Total cuidadoras: {dinero(r.totales.importe)}</Texto><Texto>Pagado: {dinero(r.totales.pagado)}</Texto></Fila>
+        {r.totales.familia ? <Texto chico>Cobran las familias: {dinero(r.totales.familia)} · para la agencia: {dinero(r.totales.familia - r.totales.importe)} (solo guardias con tarifa)</Texto> : null}
         <Texto negrita estilo={{ color: r.totales.saldo > 0 ? colores.rojo : colores.texto }}>Falta pagar: {dinero(r.totales.saldo)}</Texto>
       </Tarjeta>
 
@@ -98,19 +101,21 @@ export default function InformeScreen({ navigation, route }) {
         <Boton texto="+ Registrar pago" chico alTocar={() => navigation.navigate('Pagos', { pestania: 'pagar' })} estilo={{ alignSelf: 'flex-end', marginTop: 8 }} />
       </Tarjeta>
 
-      <Titulo>Notas</Titulo>
-      <Tarjeta>
-        <Texto chico>{notas || 'Sin notas.'}</Texto>
-        {!esMes ? <Boton texto="Editar notas" chico alTocar={() => setEditarNotas(true)} estilo={{ alignSelf: 'flex-end', marginTop: 6 }} /> : null}
-      </Tarjeta>
+      {!esSemana ? <Titulo>Notas</Titulo> : null}
+      {!esSemana ? (
+        <Tarjeta>
+          <Texto chico>{notas || 'Sin notas.'}</Texto>
+          {!esMes ? <Boton texto="Editar notas" chico alTocar={() => setEditarNotas(true)} estilo={{ alignSelf: 'flex-end', marginTop: 6 }} /> : null}
+        </Tarjeta>
+      ) : null}
 
       <Titulo>Guardias</Titulo>
       {r.guardias.map((g) => (
         <TouchableOpacity key={g.id} onPress={() => navigation.navigate('Guardia', { id: g.id })}>
           <Tarjeta>
             <Fila><Texto negrita>{nombreCuidador(g.id_cuidador)}</Texto><EtiquetaEstado estado={estadoGuardia(g, ahora)} /></Fila>
-            <Texto chico>{rangoGuardia(g)} · {numeroCorto(horasDeGuardia(g))} hs · {g.tipo_guardia}</Texto>
-            <Texto chico>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {g.localidad || '—'} · {dinero(g.valor_hora)}/h = {dinero(importeDeGuardia(g))}{g.id_pago ? ' · pagada' : ''}</Texto>
+            <Texto chico>{rangoGuardia(g)} · {numeroCorto(horasDeGuardia(g))} hs ({desgloseHoras(horasDeGuardia(g))}){horasDobles(g) ? ` + ${numeroCorto(horasDobles(g))} hs feriado x2` : ''} · {g.tipo_guardia}</Texto>
+            <Texto chico>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {g.localidad || '—'} · {dinero(g.valor_hora)}/h = {dinero(importeDeGuardia(g))}{importeFamilia(g) !== null ? ` · familia ${dinero(importeFamilia(g))}` : ''}{g.id_pago ? ' · pagada' : ''}</Texto>
           </Tarjeta>
         </TouchableOpacity>
       ))}

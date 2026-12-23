@@ -16,7 +16,7 @@ const AUTOMATICOS = new Set(['red', 'volver', 'periodica']);
 const RECIENTE_MS = 30_000; // 30 segundos
 
 // "modulos" permite que las pruebas usen dos celulares simulados; en la app se usan los reales.
-export function crearSincronizador({ alCambiarEstado = () => {}, alRecibirDatos = () => {}, modulos = {} } = {}) {
+export function crearSincronizador({ alCambiarEstado = () => {}, alRecibirDatos = () => {}, alRecibirSeguridad = () => {}, modulos = {} } = {}) {
   const baseLocal = modulos.baseLocal || baseLocalReal;
   const { api, hayClave, ErrorApi } = modulos.api || apiReal;
   let enCurso = null;
@@ -36,6 +36,8 @@ export function crearSincronizador({ alCambiarEstado = () => {}, alRecibirDatos 
     await baseLocal.confirmarEnvio(pendientes, respuesta);
     const recibidos = await baseLocal.aplicarCambiosRemotos(respuesta.cambios);
     await baseLocal.escribirMeta('version', respuesta.version);
+    // Alertas de la app de cuidadoras: vienen en la misma respuesta. Si no vienen, se deja lo último que se sabía.
+    if (respuesta.seguridad) alRecibirSeguridad(respuesta.seguridad);
     // Si había más pendientes que el lote (o archivos esperando su turno), hace falta otro viaje.
     const quedan = Boolean(hayMas);
     return { recibidos, enviados: (respuesta.aplicados || []).length, rechazados: respuesta.rechazados || [], quedan };

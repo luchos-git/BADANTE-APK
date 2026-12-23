@@ -19,6 +19,7 @@ const CLARO = {
   borde: '#2F5D35',
   linea: '#8DB592',        // separadores de listas
   aviso: '#FFF4C2',
+  rojoSuave: '#F6D5D1',    // fondo de lo que se pasó del tope (Finanzas)
   placeholder: '#7A867B',  // texto de ayuda dentro de una casilla vacía
   soloLectura: '#EEF3EC',
   estadoActiva: '#1E7A2A'
@@ -40,6 +41,7 @@ const OSCURO = {
   borde: '#3E6B45',
   linea: '#3A5340',
   aviso: '#3B3519',
+  rojoSuave: '#4A2622',
   placeholder: '#8C998D',
   soloLectura: '#2C3B30',
   estadoActiva: '#86D290'

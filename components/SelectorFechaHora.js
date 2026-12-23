@@ -8,7 +8,7 @@ import { Modal, Platform, Pressable, TextInput, TouchableOpacity, View } from 'r
 import { Text } from './TextoBase';
 import { estilos } from './ui';
 import { colores, espacio, letra } from './tema';
-import { MESES, aFecha, aTexto, capitalizar, horasEntre, numeroCorto } from '../services/calculos.js';
+import { MESES, aDia, aFecha, aTexto, capitalizar, horasEntre, numeroCorto } from '../services/calculos.js';
 
 // Reloj del sistema (el mismo del despertador). En la web no existe: ahí se usan casillas.
 // eslint-disable-next-line global-require
@@ -75,14 +75,15 @@ function Calendario({ visible, fecha, alElegir, alCerrar }) {
   );
 }
 
-export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitirVacio = false, desde = null }) {
+// soloFecha: sin la hora (para tarifas y feriados); devuelve 'AAAA-MM-DD'.
+export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitirVacio = false, desde = null, soloFecha = false }) {
   const f = aFecha(valor);
   const [calendario, setCalendario] = useState(false);
   const [relojIos, setRelojIos] = useState(false);
   const ahora = new Date();
   const inicio = aFecha(desde);
   const base = f || (inicio ? new Date(inicio.getTime() + 12 * 3_600_000) : new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), ahora.getHours(), 0));
-  const poner = (d) => alCambiar(aTexto(d));
+  const poner = (d) => alCambiar(soloFecha ? aDia(d) : aTexto(d));
   const cambiarDia = (d) => poner(new Date(d.getFullYear(), d.getMonth(), d.getDate(), base.getHours(), base.getMinutes()));
   const moverDias = (n) => cambiarDia(new Date(base.getFullYear(), base.getMonth(), base.getDate() + n));
   const cambiarHora = (hora, minuto = base.getMinutes()) => poner(new Date(base.getFullYear(), base.getMonth(), base.getDate(), Math.min(Math.max(0, hora), 23), Math.min(Math.max(0, minuto), 59)));
@@ -126,7 +127,7 @@ export default function SelectorFechaHora({ etiqueta, valor, alCambiar, permitir
           </TouchableOpacity>
         </View>
         {/* Hora: se toca y se abre el reloj del celular (como el despertador). En la web, casillas. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio(8), flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio(8), flexWrap: 'wrap', display: soloFecha ? 'none' : 'flex' }}>
           <Text style={{ fontSize: letra(15), color: colores.texto }}>Hora:</Text>
           {Platform.OS === 'web' ? (
             <>

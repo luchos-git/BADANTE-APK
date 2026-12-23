@@ -11,8 +11,11 @@ import { limitar } from './middleware/limitar.js';
 import syncRutas from './routes/sync.js';
 import consultasRutas from './routes/consultas.js';
 import movimientosRutas from './routes/movimientos.js';
+import { conectorRutas, cuidadoraRutas } from './routes/cuidadora.js';
 import { prepararTablas } from './services/movimientos.js';
+import { actualizarEsquema } from './services/migraciones.js';
 import { revisarInformeDiario } from './services/informeDiario.js';
+import { enviarMailsPendientes } from './services/seguridad.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -33,11 +36,22 @@ app.get('/api/salud', async (req, res) => {
   try { await pool.query('SELECT 1'); } catch { base = 'sin conexión'; }
   res.json({ servidor: 'ok', base, hora: Date.now() });
   // De paso revisa si falta mandar el informe diario (UptimeRobot visita esta ruta cada 5 minutos).
-  if (base === 'ok' && !process.env.SIN_ESCUCHAR) revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message));
+  if (base === 'ok' && !process.env.SIN_ESCUCHAR) {
+    revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message));
+    enviarMailsPendientes().catch((e) => console.error('Mail de seguridad:', e.message));
+  }
 });
 
-app.use('/api/sync', autenticar, syncRutas);
+// Antes de la primera sincronización, la base tiene que tener las tablas y columnas nuevas (se agregan solas al arrancar).
+let esquemaListo = Promise.resolve();
+const esperarEsquema = (req, res, next) => { esquemaListo.then(() => next(), () => next()); };
+
+app.use('/api/sync', autenticar, esperarEsquema, syncRutas);
 app.use('/api/movimientos', autenticar, movimientosRutas);
+// Conector para la app de cuidadoras: apagado salvo CONECTOR_CUIDADORAS=activo (ver texto/LEEME-CONECTOR-CUIDADORAS.md).
+// /api/cuidadora usa la llave de cada cuidadora (no la clave de la app); /api/conector es para las directoras.
+app.use('/api/cuidadora/v1', cuidadoraRutas);
+app.use('/api/conector', autenticar, conectorRutas);
 app.use('/api', autenticar, consultasRutas);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta inexistente' }));
@@ -48,7 +62,9 @@ app.use(manejarErrores);
 if (process.env.NODE_ENV !== 'test' && !process.env.SIN_ESCUCHAR) {
   app.listen(PORT, () => console.log(`Servidor Badante Admin en http://localhost:${PORT}`));
   // Tablas del registro de movimientos (se crean solas) y revisión del informe diario cada 10 minutos.
+  esquemaListo = actualizarEsquema().catch((e) => console.error('No se pudo actualizar la base (tablas y columnas nuevas):', e.message));
   prepararTablas().catch((e) => console.error('No se pudieron preparar las tablas de movimientos:', e.message));
+  setInterval(() => enviarMailsPendientes().catch((e) => console.error('Mail de seguridad:', e.message)), 10 * 60_000).unref();
   setInterval(() => revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message)), 10 * 60_000).unref();
 }
 

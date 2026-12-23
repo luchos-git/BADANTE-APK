@@ -5,11 +5,11 @@ import { Text } from './TextoBase';
 import { Boton, Campo, Fila, Selector } from './ui';
 import { BotonSubirCv, FotoCuidador } from './CvCuidador';
 import { colores, letra } from './tema';
-import { EXPERIENCIAS, GENEROS, leerNumero } from '../services/calculos.js';
+import { EXPERIENCIAS, FORMAS_PAGO, GENEROS, leerNumero } from '../services/calculos.js';
 
 export const cuidadorVacio = {
   nombre_completo: '', edad: '', altura: '', telefono: '', alias_pago: '', experiencia: null, localidad: null, genero: null,
-  cv_url: '', descripcion: '', titular_cuenta: '', cuenta_banco: '', valor_hora: ''
+  cv_url: '', descripcion: '', titular_cuenta: '', cuenta_banco: '', forma_pago: 'semanal'
 };
 
 // Revisa los datos antes de guardar y devuelve un mensaje si algo está mal.
@@ -28,7 +28,7 @@ export const prepararCuidador = (c) => ({
   nombre_completo: String(c.nombre_completo).trim(),
   edad: c.edad === '' || c.edad === null ? null : Number(c.edad),
   altura: c.altura === '' || c.altura === null ? null : leerNumero(c.altura),
-  valor_hora: c.valor_hora === '' || c.valor_hora === null ? null : leerNumero(c.valor_hora),
+  forma_pago: c.forma_pago || 'semanal',
   titular_cuenta: c.titular_cuenta || c.nombre_completo
 });
 
@@ -80,7 +80,8 @@ export default function FormCuidador({ inicial = cuidadorVacio, localidades = []
       <Text style={{ fontSize: letra(14), color: colores.texto, marginTop: 2, marginBottom: 6, fontWeight: '700' }}>Datos para los pagos</Text>
       <Campo etiqueta="Titular de la cuenta:" valor={c.titular_cuenta} alCambiar={cambiar('titular_cuenta')} placeholder="Si se deja vacío, el nombre" />
       <Campo etiqueta="N° de cuenta y banco:" valor={c.cuenta_banco} alCambiar={cambiar('cuenta_banco')} placeholder="N° de cuenta y banco" />
-      <Campo etiqueta="Valor hora propio (opcional):" valor={c.valor_hora} alCambiar={cambiar('valor_hora')} teclado="decimal-pad" placeholder="Vacío = el valor general" />
+      <Selector etiqueta="¿Cuándo se le paga?" valor={c.forma_pago || 'semanal'} opciones={FORMAS_PAGO} alCambiar={cambiar('forma_pago')} vacio={false} />
+      <Text style={{ fontSize: letra(14), color: colores.gris, marginTop: -6, marginBottom: 10 }}>Lo que cobra por hora sale de la tarifa de cada paciente (en la ficha del paciente).</Text>
       {error ? <Text style={{ color: colores.rojo, backgroundColor: colores.blanco, padding: 6, borderRadius: 6, marginBottom: 8 }}>{error}</Text> : null}
       <Fila estilo={{ marginTop: 6 }}>
         <Boton texto="Cancelar" variante="rojo" grande alTocar={alCancelar} />

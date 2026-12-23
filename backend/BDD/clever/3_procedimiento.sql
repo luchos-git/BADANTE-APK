@@ -16,9 +16,9 @@ BEGIN
          c.nombre_completo   AS cuidador,
          COUNT(g.id)         AS guardias,
          COALESCE(SUM(g.horas), 0) AS horas,
-         ROUND(COALESCE(SUM(g.horas * g.valor_hora), 0), 2) AS importe,
-         ROUND(COALESCE(SUM(CASE WHEN g.id_pago IS NOT NULL THEN g.horas * g.valor_hora ELSE 0 END), 0), 2) AS pagado,
-         ROUND(COALESCE(SUM(CASE WHEN g.id_pago IS NULL THEN g.horas * g.valor_hora ELSE 0 END), 0), 2) AS saldo
+         ROUND(COALESCE(SUM((g.horas + g.horas_dobles) * g.valor_hora), 0), 2) AS importe,
+         ROUND(COALESCE(SUM(CASE WHEN g.id_pago IS NOT NULL THEN (g.horas + g.horas_dobles) * g.valor_hora ELSE 0 END), 0), 2) AS pagado,
+         ROUND(COALESCE(SUM(CASE WHEN g.id_pago IS NULL THEN (g.horas + g.horas_dobles) * g.valor_hora ELSE 0 END), 0), 2) AS saldo
   FROM guardias g
   JOIN cuidadores c ON c.id = g.id_cuidador
   WHERE g.eliminado = 0

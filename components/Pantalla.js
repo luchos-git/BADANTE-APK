@@ -14,6 +14,8 @@ const SECCIONES = [
   ['Pagos', 'Pagos'],
   ['Familias', 'Familias'],
   ['Informes', 'Informes'],
+  ['Finanzas (plata de la agencia)', 'Finanzas'],
+  ['Cuentas de cuidadoras', 'Cuentas'], // solo si la app de cuidadoras está prendida en el servidor
   ['Configuración', 'Configuracion']
 ];
 
@@ -35,7 +37,7 @@ const colorSync = (fase) => ({ 'al-dia': '#8FD69A', sincronizando: '#E6D27A', 's
 
 export default function Pantalla({ children, scroll = true, alRefrescar }) {
   const navegacion = useNavigation();
-  const { sync, sincronizar } = useDatos();
+  const { sync, sincronizar, conCuentas } = useDatos();
   const [menu, setMenu] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
 
@@ -87,7 +89,7 @@ export default function Pantalla({ children, scroll = true, alRefrescar }) {
         <Pressable style={estilos.fondoMenu} onPress={() => setMenu(false)}>
           <Pressable style={estilos.menu} onPress={() => {}}>
             <Text style={[estilos.marca, { color: colores.sobreOscuro, marginBottom: 16 }]}>Menú</Text>
-            {SECCIONES.map(([texto, destino]) => (
+            {SECCIONES.filter(([, destino]) => destino !== 'Cuentas' || conCuentas).map(([texto, destino]) => (
               <TouchableOpacity key={destino} onPress={() => ir(destino)} style={estilos.itemMenu}>
                 <Text style={estilos.itemMenuTexto}>{texto}</Text>
               </TouchableOpacity>

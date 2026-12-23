@@ -7,8 +7,9 @@ import Pantalla from '../components/Pantalla';
 import { Boton, Campo, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { MEDIOS_PAGO, deFechaTexto, dinero, fechaLarga, guardiaParaPagar, horasDeGuardia, hoy, leerNumero, numeroCorto, rangoGuardia, redondear } from '../services/calculos.js';
+import { MEDIOS_PAGO, deFechaTexto, dinero, fechaLarga, guardiaParaPagar, horasDeGuardia, horasDobles, hoy, importeDeGuardia, leerNumero, numeroCorto, rangoGuardia, redondear } from '../services/calculos.js';
 import { nuevoId } from '../services/ids.js';
+import { compartirRecibo } from '../services/pdf.js';
 
 const OTRO = '__otro__';
 const aFechaTexto = (iso) => (iso ? fechaLarga(iso) : '');
@@ -39,6 +40,7 @@ export default function PagoScreen({ navigation, route }) {
   }));
   const [error, setError] = useState('');
   const [confirmar, setConfirmar] = useState(false);
+  const [armandoRecibo, setArmandoRecibo] = useState(false);
   if (route.params?.id && !existente) return <Pantalla><Titulo>Pago</Titulo><Texto>Este pago ya no existe.</Texto></Pantalla>;
 
   const cambiar = (campo) => (valor) => setP((x) => ({ ...x, [campo]: valor }));
@@ -54,7 +56,8 @@ export default function PagoScreen({ navigation, route }) {
 
   const seleccion = candidatas.filter((g) => elegidas.has(g.id));
   const horasCalc = redondear(seleccion.reduce((s, g) => s + horasDeGuardia(g), 0));
-  const montoCalc = redondear(seleccion.reduce((s, g) => s + horasDeGuardia(g) * Number(g.valor_hora || 0), 0));
+  const montoCalc = redondear(seleccion.reduce((s, g) => s + importeDeGuardia(g), 0));
+  const doblesCalc = redondear(seleccion.reduce((s, g) => s + horasDobles(g), 0));
   const monto = montoManual !== '' ? leerNumero(montoManual) : (quien && quien !== OTRO ? montoCalc : null);
   const cuentas = [...new Set([config.cuenta_agencia, ...datos.pagos.map((x) => x.cuenta)].filter(Boolean))];
   const conceptos = [...new Set(['Honorarios', 'Viáticos', 'Adelanto', 'Aguinaldo', ...datos.pagos.map((x) => x.concepto)].filter(Boolean))];
@@ -104,11 +107,11 @@ export default function PagoScreen({ navigation, route }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: letra(14) }}>{rangoGuardia(g)} · {numeroCorto(horasDeGuardia(g))} hs</Text>
-                  <Text style={{ fontSize: letra(14), color: colores.gris }}>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {dinero(horasDeGuardia(g) * g.valor_hora)}</Text>
+                  <Text style={{ fontSize: letra(14), color: colores.gris }}>{nombrePaciente(g.id_paciente) || 'Sin paciente'} · {dinero(importeDeGuardia(g))}{horasDobles(g) ? ` (incluye ${numeroCorto(horasDobles(g))} h de feriado x2)` : ''}</Text>
                 </View>
               </TouchableOpacity>
             ))}
-            {candidatas.length ? <Texto estilo={{ marginTop: 6 }}>Suma: {numeroCorto(horasCalc)} hs = <Text style={{ fontWeight: '700' }}>{dinero(montoCalc)}</Text></Texto> : null}
+            {candidatas.length ? <Texto estilo={{ marginTop: 6 }}>Suma: {numeroCorto(horasCalc)} hs{doblesCalc ? ` + ${numeroCorto(doblesCalc)} hs de feriado x2` : ''} = <Text style={{ fontWeight: '700' }}>{dinero(montoCalc)}</Text></Texto> : null}
           </View>
         ) : null}
         <Campo etiqueta="Titular cuenta:" valor={p.titular_cuenta} alCambiar={cambiar('titular_cuenta')} />
@@ -130,6 +133,22 @@ export default function PagoScreen({ navigation, route }) {
           <Boton texto="Guardar" grande alTocar={guardarPago} />
         </Fila>
       </Tarjeta>
+      {existente ? (
+        <Boton texto={armandoRecibo ? 'Armando el recibo…' : 'Recibo para firmar (PDF)'} variante="claro" desactivado={armandoRecibo}
+          alTocar={async () => {
+            setArmandoRecibo(true);
+            try {
+              await compartirRecibo(existente, {
+                cuidador, nombrePaciente, agencia: config.nombre_agencia || '',
+                guardias: datos.guardias.filter((g) => g.id_pago === existente.id).sort((a, b) => (a.ingreso < b.ingreso ? -1 : 1))
+              });
+            } catch (e) {
+              setError(`No se pudo armar el recibo: ${e.message}`);
+            } finally {
+              setArmandoRecibo(false);
+            }
+          }} />
+      ) : null}
       <ModalConfirmar visible={confirmar} titulo="Eliminar pago" mensaje="Las guardias de este pago vuelven a quedar para pagar." textoSi="Eliminar"
         alCerrar={() => setConfirmar(false)} alConfirmar={async () => { setConfirmar(false); await eliminar('pagos', existente.id); navigation.goBack(); }} />
     </Pantalla>

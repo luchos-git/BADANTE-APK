@@ -24,7 +24,8 @@ const siNo = (v) => (Number(v) ? 'Sí' : 'No');
 
 export const NOMBRE_TABLA = {
   cuidadores: 'Cuidador/a', pacientes: 'Paciente', familiares: 'Familiar', guardias: 'Guardia', pagos: 'Pago',
-  notas_informe: 'Notas de informe', archivos: 'Documento', configuracion: 'Configuración'
+  notas_informe: 'Notas de informe', archivos: 'Documento', configuracion: 'Configuración', tarifas: 'Tarifa', feriados: 'Feriado',
+  categorias_gasto: 'Categoría de gasto', gastos: 'Gasto', gastos_fijos: 'Gasto fijo', cuotas: 'Compra en cuotas', ingresos: 'Otro ingreso'
 };
 export const NOMBRE_ACCION = { alta: 'Nuevo', cambio: 'Modificado', baja: 'Borrado', restaurado: 'Recuperado' };
 const COLOR_ACCION = { alta: '#2F6B37', cambio: '#2F63C4', baja: '#B03A2E', restaurado: '#8A6D1E' };
@@ -39,7 +40,9 @@ const FICHAS = (n) => ({
     ['Salida', 2.2, (f) => fechaHora(f.salida)],
     ['Horas', 1.2, (f) => numero(f.horas)],
     ['Valor hora', 1.8, (f) => dinero(f.valor_hora)],
-    ['Total', 2, (f) => (f.horas !== null && f.horas !== undefined && f.valor_hora !== null ? dinero(Number(f.horas) * Number(f.valor_hora)) : '')],
+    ['Horas x2', 1.2, (f) => (Number(f.horas_dobles) ? numero(f.horas_dobles) : '')],
+    ['Total', 2, (f) => (f.horas !== null && f.horas !== undefined && f.valor_hora !== null ? dinero((Number(f.horas) + Number(f.horas_dobles || 0)) * Number(f.valor_hora)) : '')],
+    ['Paga la familia', 2, (f) => (f.valor_hora_familia !== null && f.valor_hora_familia !== undefined ? dinero(f.valor_hora_familia) : '')],
     ['Tipo', 1.8, (f) => f.tipo_guardia || ''],
     ['Estado', 1.5, (f) => f.estado || ''],
     ['Localidad', 2, (f) => f.localidad || ''],
@@ -66,7 +69,7 @@ const FICHAS = (n) => ({
     ['Alias de pago', 1.9, (f) => f.alias_pago || ''],
     ['Titular de la cuenta', 2.4, (f) => f.titular_cuenta || ''],
     ['Cuenta y banco', 2.2, (f) => f.cuenta_banco || ''],
-    ['Valor hora', 1.6, (f) => dinero(f.valor_hora)],
+    ['Forma de pago', 1.6, (f) => (f.forma_pago === 'al_terminar' ? 'Al terminar' : 'Semanal')],
     ['Activo', 1, (f) => siNo(f.activo)]
   ],
   pacientes: [
@@ -75,7 +78,23 @@ const FICHAS = (n) => ({
     ['Localidad', 1.8, (f) => f.localidad || ''],
     ['Dirección', 2.6, (f) => f.direccion || ''],
     ['Cuidador/a', 2.6, (f) => n.cuidador(f.id_cuidador)],
+    ['Obra social', 2, (f) => f.obra_social || ''],
+    ['Emergencias', 2.4, (f) => [f.emergencia_servicio, f.emergencia_telefono].filter(Boolean).join(' · ')],
     ['Condición o tratamiento', 4, (f) => f.condicion_tratamiento || '']
+  ],
+  tarifas: [
+    ['Paciente', 3, (f) => n.paciente(f.id_paciente)],
+    ['Cuidador/a', 3, (f) => (f.id_cuidador ? n.cuidador(f.id_cuidador) : 'Todas')],
+    ['Tipo de guardia', 1.8, (f) => f.tipo_guardia || 'Todas'],
+    ['Paga la familia (hora)', 2, (f) => dinero(f.valor_hora_familia)],
+    ['% cuidadora', 1.2, (f) => (f.porcentaje_cuidadora !== null && f.porcentaje_cuidadora !== undefined ? `${numero(f.porcentaje_cuidadora)} %` : '')],
+    ['Desde', 1.6, (f) => fechaSola(f.vigente_desde)]
+  ],
+  feriados: [
+    ['Fecha', 1.6, (f) => fechaSola(f.fecha)],
+    ['Nombre', 4, (f) => f.nombre || ''],
+    ['Alcance', 1.6, (f) => f.alcance || ''],
+    ['Tipo', 1.4, (f) => f.tipo || '']
   ],
   familiares: [
     ['Nombre', 3, (f) => f.nombre_completo || ''],
@@ -98,6 +117,34 @@ const FICHAS = (n) => ({
     ['Fecha', 1.5, (f) => fechaSola(f.fecha)],
     ['Tamaño', 1.2, (f) => (f.tamanio ? `${Math.max(1, Math.round(f.tamanio / 1024))} KB` : '')]
   ],
+  // Finanzas de la agencia
+  categorias_gasto: [
+    ['Nombre', 4, (f) => [f.icono, f.nombre].filter(Boolean).join(' ')],
+    ['Tope por mes', 2, (f) => (f.tope_mensual !== null && f.tope_mensual !== undefined ? dinero(f.tope_mensual) : 'Sin tope')]
+  ],
+  gastos: [
+    ['Fecha', 1.6, (f) => fechaSola(f.fecha)],
+    ['Qué se pagó', 4, (f) => f.concepto || ''],
+    ['Monto', 2, (f) => dinero(f.monto)],
+    ['Medio', 1.6, (f) => f.medio || '']
+  ],
+  gastos_fijos: [
+    ['Qué es', 4, (f) => f.concepto || ''],
+    ['Monto por mes', 2, (f) => dinero(f.monto)],
+    ['Desde', 1.4, (f) => f.desde_mes || ''],
+    ['Hasta', 1.4, (f) => f.hasta_mes || 'Sin fin']
+  ],
+  cuotas: [
+    ['Qué se compró', 4, (f) => f.concepto || ''],
+    ['Cuota', 2, (f) => dinero(f.valor_cuota)],
+    ['Cuotas', 1, (f) => f.cantidad_cuotas ?? ''],
+    ['Primera', 1.4, (f) => f.primer_mes || '']
+  ],
+  ingresos: [
+    ['Fecha', 1.6, (f) => fechaSola(f.fecha)],
+    ['De qué es', 4, (f) => f.concepto || ''],
+    ['Monto', 2, (f) => dinero(f.monto)]
+  ],
   configuracion: [
     ['Dato', 3, (f) => ({ valor_hora: 'Valor de la hora', dia_corte: 'Día de corte' }[f.id] || f.id || '')],
     ['Valor', 6, (f) => (f.id === 'valor_hora' ? dinero(f.valor) : f.valor ?? '')]
@@ -108,7 +155,12 @@ const FICHAS = (n) => ({
 const EXTRAS = {
   guardias: [['Notas', 'notas']],
   cuidadores: [['Altura', 'altura'], ['Género', 'genero'], ['Descripción', 'descripcion'], ['Enlace del CV', 'cv_url']],
-  pacientes: [['Altura', 'altura'], ['Género', 'genero'], ['Descripción', 'descripcion']],
+  pacientes: [['Altura', 'altura'], ['Género', 'genero'], ['Descripción', 'descripcion'], ['N° de afiliado', 'nro_afiliado'], ['Jurisdicción', 'jurisdiccion']],
+  tarifas: [['Notas', 'notas']],
+  gastos: [['Notas', 'notas']],
+  gastos_fijos: [['Notas', 'notas']],
+  cuotas: [['Notas', 'notas']],
+  ingresos: [['Notas', 'notas']],
   pagos: [['Cuenta desde la que se pagó', 'cuenta']],
   archivos: [['Tipo de archivo', 'mime']]
 };

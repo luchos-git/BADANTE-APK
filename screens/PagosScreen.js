@@ -3,11 +3,12 @@ import React, { useMemo, useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
+import PagoDeGuardia from '../components/PagoDeGuardia';
 import SelectorMes from '../components/SelectorMes';
 import { Boton, EtiquetaEstado, Fila, ModalTexto, Tarjeta, Texto, Titulo, Vacio } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { desgloseHoras, dinero, estadoGuardia, fechaLarga, numeroCorto, rangoGuardia } from '../services/calculos.js';
+import { desgloseHoras, dinero, estadoGuardia, fechaLarga, numeroCorto, rangoGuardia, textoMedio } from '../services/calculos.js';
 
 const dos = (n) => String(n).padStart(2, '0');
 
@@ -26,6 +27,8 @@ export default function PagosScreen({ navigation, route }) {
     return g.ingreso.slice(0, 10) <= dia && (g.salida || g.ingreso).slice(0, 10) >= dia;
   }), [datos.guardias, prefijo]);
   const pagos = useMemo(() => datos.pagos.filter((p) => !prefijo || p.fecha.startsWith(prefijo)), [datos.pagos, prefijo]);
+
+  const conComprobante = useMemo(() => new Set(datos.comprobantes.filter((c) => !c.anulado_en).map((c) => c.id_pago)), [datos.comprobantes]);
 
   const Pestania = ({ id, texto }) => (
     <TouchableOpacity onPress={() => setPestania(id)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: pestania === id ? colores.blanco : colores.oscuro }}>
@@ -60,6 +63,7 @@ export default function PagosScreen({ navigation, route }) {
                   <Boton texto="Más info" chico alTocar={() => navigation.navigate('Guardia', { id: g.id })} />
                 </Fila>
               </Fila>
+              <PagoDeGuardia guardia={g} />
             </Tarjeta>
           ))}
         </View>
@@ -95,8 +99,9 @@ export default function PagosScreen({ navigation, route }) {
             <TouchableOpacity key={p.id} onPress={() => navigation.navigate('Pago', { id: p.id })}>
               <Tarjeta>
                 <Fila><Texto negrita>{p.titular_cuenta}</Texto><Texto negrita>{dinero(p.monto)}</Texto></Fila>
-                <Texto chico>{fechaLarga(p.fecha)} · {p.medio || ''} · {p.concepto || ''}{p.horas ? ` · ${numeroCorto(p.horas)} hs` : ''}</Texto>
+                <Texto chico>{fechaLarga(p.fecha)} · {textoMedio(p.medio)}{p.pagado_por ? ` · pagó ${p.pagado_por}` : ''} · {p.concepto || ''}{p.horas ? ` · ${numeroCorto(p.horas)} hs` : ''}</Texto>
                 <Texto chico>{p.cuenta_banco || ''}{p.cuenta ? ` · desde ${p.cuenta}` : ''}</Texto>
+                {conComprobante.has(p.id) ? <Texto chico negrita>Con comprobante</Texto> : null}
               </Tarjeta>
             </TouchableOpacity>
           ))}

@@ -3,6 +3,7 @@
 //   cuentas_cuidadoras   una por cuidadora: su PIN (solo el "hash"), el celular registrado y si está bloqueada
 //   accesos_cuidadoras   códigos de un solo uso y llaves de sesión (solo el "hash")
 //   consentimientos      quién aceptó el aviso de privacidad y cuándo
+//   fichajes             hora y lugar de cada "Llegué" y "Me voy"
 //   alertas_seguridad    lo sospechoso que detectó el servidor (gravedad "bloqueo" o "aviso")
 import pool from '../config/conexion.js';
 
@@ -64,6 +65,24 @@ export const SQL_TABLAS = [
     PRIMARY KEY (\`id\`),
     KEY \`ix_alertas_vista\` (\`gravedad\`, \`vista\`),
     KEY \`ix_alertas_fecha\` (\`fecha\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci`,
+  `CREATE TABLE IF NOT EXISTS \`fichajes\` (
+    \`id\` CHAR(36) NOT NULL,
+    \`id_cuidador\` CHAR(36) NOT NULL,
+    \`id_guardia\` CHAR(36) NOT NULL,
+    \`tipo\` ENUM('entrada','salida') NOT NULL,
+    \`momento\` BIGINT UNSIGNED NOT NULL,
+    \`recibido\` BIGINT UNSIGNED NOT NULL,
+    \`ubicacion\` ENUM('ok','sin-permiso','apagada','sin-senial','borrada') NOT NULL,
+    \`latitud\` DECIMAL(8,5) NULL,
+    \`longitud\` DECIMAL(8,5) NULL,
+    \`precision_m\` INT UNSIGNED NULL,
+    \`simulada\` TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (\`id\`),
+    UNIQUE KEY \`ux_fichajes_guardia\` (\`id_guardia\`, \`id_cuidador\`, \`tipo\`),
+    KEY \`ix_fichajes_recibido\` (\`recibido\`),
+    CONSTRAINT \`fk_fichaje_cuidador\` FOREIGN KEY (\`id_cuidador\`) REFERENCES \`cuidadores\` (\`id\`),
+    CONSTRAINT \`fk_fichaje_guardia\` FOREIGN KEY (\`id_guardia\`) REFERENCES \`guardias\` (\`id\`)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci`
 ];
 

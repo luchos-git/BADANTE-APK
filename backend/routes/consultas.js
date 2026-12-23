@@ -14,7 +14,7 @@ router.get('/datos/:tabla', async (req, res) => {
   const buscar = texto(req.query.buscar, 'buscar', { max: 80, opcional: true });
   const tieneNombre = 'nombre_completo' in TABLAS[tabla].columnas;
   const [filas] = await pool.query(
-    `SELECT ${tabla === 'archivos' ? 'id, id_cuidador, tipo, nombre, mime, tamanio, descripcion, fecha, actualizado_en, version' : '*'} FROM \`${tabla}\` WHERE eliminado = 0 ${buscar && tieneNombre ? 'AND nombre_completo LIKE ?' : ''} ORDER BY ${tieneNombre ? 'nombre_completo' : 'version DESC'} LIMIT 500`,
+    `SELECT ${TABLAS[tabla].soloSubida ? ['id', ...Object.keys(TABLAS[tabla].columnas), 'actualizado_en', 'version'].map((c) => `\`${c}\``).join(', ') : '*'} FROM \`${tabla}\` WHERE eliminado = 0 ${buscar && tieneNombre ? 'AND nombre_completo LIKE ?' : ''} ORDER BY ${tieneNombre ? 'nombre_completo' : 'version DESC'} LIMIT 500`,
     buscar && tieneNombre ? [`%${buscar}%`] : []
   );
   res.json(filas);
@@ -71,6 +71,14 @@ router.get('/archivos/:id/descargar', async (req, res) => {
   res.set('Content-Type', archivo.mime);
   res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(archivo.nombre)}`);
   res.send(archivo.contenido);
+});
+
+// GET /api/comprobantes/:id  -> { id, nombre, contenido (base64) }: el PDF de un comprobante de pago (solo directoras)
+router.get('/comprobantes/:id', async (req, res) => {
+  if (!uuidValido.test(req.params.id)) throw new ErrorHttp(400, 'Identificador inválido');
+  const [[c]] = await pool.query('SELECT id, nombre, contenido FROM comprobantes WHERE id = ?', [req.params.id]);
+  if (!c) throw new ErrorHttp(404, 'El comprobante no está en el servidor (puede estar subiendo todavía)');
+  res.json({ ...c, contenido: c.contenido.toString('base64') });
 });
 
 export default router;

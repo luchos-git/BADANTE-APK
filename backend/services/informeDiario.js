@@ -20,11 +20,12 @@ const fechaHora = (v) => {
 };
 const fechaSola = (v) => (v ? fechaHora(String(v).slice(0, 10)) : '');
 export const diaEscrito = (dia) => new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const horaArgentina = (ms) => (ms ? fechaHora(new Date(Number(ms) - 3 * 3_600_000).toISOString()) : '');
 const siNo = (v) => (Number(v) ? 'Sí' : 'No');
 
 export const NOMBRE_TABLA = {
   cuidadores: 'Cuidador/a', pacientes: 'Paciente', familiares: 'Familiar', guardias: 'Guardia', pagos: 'Pago',
-  notas_informe: 'Notas de informe', archivos: 'Documento', configuracion: 'Configuración', tarifas: 'Tarifa', feriados: 'Feriado',
+  notas_informe: 'Notas de informe', archivos: 'Documento', comprobantes: 'Comprobante de pago', configuracion: 'Configuración', tarifas: 'Tarifa', feriados: 'Feriado',
   categorias_gasto: 'Categoría de gasto', gastos: 'Gasto', gastos_fijos: 'Gasto fijo', cuotas: 'Compra en cuotas', ingresos: 'Otro ingreso'
 };
 export const NOMBRE_ACCION = { alta: 'Nuevo', cambio: 'Modificado', baja: 'Borrado', restaurado: 'Recuperado' };
@@ -117,6 +118,12 @@ const FICHAS = (n) => ({
     ['Fecha', 1.5, (f) => fechaSola(f.fecha)],
     ['Tamaño', 1.2, (f) => (f.tamanio ? `${Math.max(1, Math.round(f.tamanio / 1024))} KB` : '')]
   ],
+  comprobantes: [
+    ['A quién', 3, (f) => f.a_quien || ''],
+    ['Archivo', 3, (f) => f.nombre || ''],
+    ['Subido', 2, (f) => horaArgentina(f.subido_en)],
+    ['Anulado', 2, (f) => horaArgentina(f.anulado_en)]
+  ],
   // Finanzas de la agencia
   categorias_gasto: [
     ['Nombre', 4, (f) => [f.icono, f.nombre].filter(Boolean).join(' ')],
@@ -161,7 +168,7 @@ const EXTRAS = {
   gastos_fijos: [['Notas', 'notas']],
   cuotas: [['Notas', 'notas']],
   ingresos: [['Notas', 'notas']],
-  pagos: [['Cuenta desde la que se pagó', 'cuenta']],
+  pagos: [['Quién pagó', 'pagado_por'], ['Cuenta desde la que se pagó', 'cuenta']],
   archivos: [['Tipo de archivo', 'mime']]
 };
 const extrasDe = (tabla) => (EXTRAS[tabla] || []).map(([titulo, col]) => [titulo, 0, (f) => f?.[col] ?? '']);

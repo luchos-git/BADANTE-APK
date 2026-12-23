@@ -59,6 +59,7 @@ export function htmlRecibo(pago, { cuidador = null, guardias = [], nombrePacient
   <div class="datos">
     <div><b>Fecha de pago</b>${esc(fechaLarga(pago.fecha))}</div>
     <div><b>Medio</b>${esc(pago.medio || '')}</div>
+    ${pago.pagado_por ? `<div><b>Pagó</b>${esc(pago.pagado_por)}</div>` : ''}
     ${pago.cuenta ? `<div><b>Desde la cuenta</b>${esc(pago.cuenta)}</div>` : ''}
     <div><b>Titular de la cuenta que recibe</b>${esc(pago.titular_cuenta || '')}</div>
     ${pago.cuenta_banco ? `<div><b>Cuenta y banco</b>${esc(pago.cuenta_banco)}</div>` : ''}

@@ -59,6 +59,24 @@ export const TABLAS_NUEVAS = {
   PRIMARY KEY (\`id\`),
   KEY \`ix_feriados_version\` (\`version\`),
   KEY \`ix_feriados_fecha\` (\`fecha\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci`,
+  // Comprobantes de pago (opcionales, siempre en PDF). Solo los ven las directoras.
+  comprobantes: `CREATE TABLE IF NOT EXISTS \`comprobantes\` (
+  \`id\`             CHAR(36)      NOT NULL,
+  \`id_pago\`        CHAR(36)      NOT NULL,
+  \`nombre\`         VARCHAR(160)  NOT NULL,
+  \`tamanio\`        INT UNSIGNED  NOT NULL,             -- en bytes
+  \`subido_en\`      BIGINT UNSIGNED NOT NULL,           -- cuándo se subió (milisegundos)
+  \`a_quien\`        VARCHAR(120)  NOT NULL,             -- a quién se le pagó, como figuraba al subirlo
+  \`anulado_en\`     BIGINT UNSIGNED NULL,               -- si se subió por error se anula: nunca se cambia ni se borra
+  \`contenido\`      MEDIUMBLOB    NOT NULL,             -- siempre PDF
+  \`actualizado_en\` BIGINT UNSIGNED NOT NULL,
+  \`version\`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  \`eliminado\`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (\`id\`),
+  KEY \`ix_comprobantes_version\` (\`version\`),
+  KEY \`ix_comprobantes_pago\` (\`id_pago\`),
+  CONSTRAINT \`fk_comprobante_pago\` FOREIGN KEY (\`id_pago\`) REFERENCES \`pagos\` (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci`
 };
 
@@ -70,6 +88,7 @@ export const COLUMNAS_NUEVAS = [
   ['pacientes', 'emergencia_servicio', 'VARCHAR(120) NULL'],
   ['pacientes', 'emergencia_telefono', 'VARCHAR(30) NULL'],
   ['pacientes', 'jurisdiccion', "ENUM('CABA','Provincia') NULL"],
+  ['pagos', 'pagado_por', 'VARCHAR(80) NULL'],
   ['guardias', 'valor_hora_familia', 'DECIMAL(14,6) NULL'],
   ['guardias', 'porcentaje_cuidadora', 'DECIMAL(5,2) NULL'],
   ['guardias', 'horas_dobles', 'DECIMAL(6,2) NOT NULL DEFAULT 0'],

@@ -15,6 +15,8 @@ import { conectorRutas, cuidadoraRutas } from './routes/cuidadora.js';
 import { prepararTablas } from './services/movimientos.js';
 import { actualizarEsquema } from './services/migraciones.js';
 import { revisarInformeDiario } from './services/informeDiario.js';
+import { borrarUbicacionesViejas } from './services/fichajes.js';
+import { conectorActivo, prepararConector } from './services/tablasConector.js';
 import { enviarMailsPendientes } from './services/seguridad.js';
 
 const app = express();
@@ -65,6 +67,10 @@ if (process.env.NODE_ENV !== 'test' && !process.env.SIN_ESCUCHAR) {
   esquemaListo = actualizarEsquema().catch((e) => console.error('No se pudo actualizar la base (tablas y columnas nuevas):', e.message));
   prepararTablas().catch((e) => console.error('No se pudieron preparar las tablas de movimientos:', e.message));
   setInterval(() => enviarMailsPendientes().catch((e) => console.error('Mail de seguridad:', e.message)), 10 * 60_000).unref();
+  // Ubicaciones de más de 90 días: se borran solas (lo promete el aviso de privacidad de las cuidadoras).
+  const limpiarUbicaciones = () => conectorActivo() && prepararConector().then(() => borrarUbicacionesViejas()).catch((e) => console.error('Ubicaciones viejas:', e.message));
+  esquemaListo.then(limpiarUbicaciones);
+  setInterval(limpiarUbicaciones, 60 * 60_000).unref();
   setInterval(() => revisarInformeDiario().catch((e) => console.error('Informe diario:', e.message)), 10 * 60_000).unref();
 }
 

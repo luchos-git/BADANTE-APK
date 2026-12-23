@@ -5,22 +5,25 @@
 //   POST /reingresar                 { pin, dispositivo }          -> { llave }   (reinstaló la app en el mismo celular)
 //   GET  /aviso-privacidad                                         -> { version, texto }
 // Con sesión (cabeceras "Authorization: Bearer <llave>" y "X-Dispositivo: <id>"):
-//   GET  /yo                                                       -> datos propios y si ya aceptó el aviso
+//   GET  /yo                                                       -> datos propios, si ya aceptó el aviso y qué funciones hay
 //   POST /alerta                     { tipo }                      -> 'app-modificada' o 'celular-root'
 //   POST /consentimiento             { version }                   -> acepta el aviso de privacidad
 //   DELETE /consentimiento                                         -> lo retira (y corta la sesión de ese celular)
 //   GET  /guardias?desde=AAAA-MM-DD&hasta=AAAA-MM-DD               -> sus guardias (requiere consentimiento)
+//   POST /fichajes                   { id, id_guardia, tipo, momento, ubicacion, ... } -> "Llegué" / "Me voy" (ver services/fichajes.js)
 //   GET  /pagos                                                    -> sus pagos (requiere consentimiento)
 // Si la cuenta está bloqueada, todo responde 403 con detalle.bloqueada = true.
 // Lado directoras (clave X-Clave-App, como el resto de la API), bajo /api/conector:
 //   GET  /cuentas                    -> { cuentas, historial } (estado de cada cuenta y últimas alertas)
 //   POST /codigos  { id_cuidador }   -> { codigo, horas }  crea la cuenta si no la tenía
 //   POST /cuentas/:id/bloquear | /desbloquear | /liberar   (:id es el de la cuidadora)
+//   GET  /fichajes?desde&hasta  o  ?id_guardia   -> { fichajes, con_app } quién llegó, a qué hora y dónde
 //   POST /alertas/:id/vista          -> una directora ya leyó el aviso
 import { Router } from 'express';
 import { ErrorHttp, envolver, fecha, uuidValido } from '../config/utiles.js';
 import { limitar } from '../middleware/limitar.js';
 import * as c from '../services/conector.js';
+import { listarFichajes, recibirFichaje } from '../services/fichajes.js';
 import { historialAlertas, marcarVista } from '../services/seguridad.js';
 import { conectorActivo, prepararConector } from '../services/tablasConector.js';
 
@@ -56,7 +59,7 @@ cuidadoraRutas.post('/alerta', envolver(async (req, res) => {
 
 cuidadoraRutas.get('/yo', envolver(async (req, res) => {
   const [datos, consentimiento] = await Promise.all([c.datosPropios(req.cuidadora.id_cuidador), c.consentimientoVigente(req.cuidadora.id_cuidador)]);
-  res.json({ version: c.VERSION_API, cuidadora: datos, consentimiento: consentimiento || null, aviso_version: c.AVISO_PRIVACIDAD.version });
+  res.json({ version: c.VERSION_API, cuidadora: datos, consentimiento: consentimiento || null, aviso_version: c.AVISO_PRIVACIDAD.version, funciones: ['fichajes'] });
 }));
 
 cuidadoraRutas.post('/consentimiento', envolver(async (req, res) => {
@@ -75,6 +78,11 @@ cuidadoraRutas.get('/guardias', c.exigirConsentimiento, envolver(async (req, res
   const hasta = fecha(req.query.hasta, 'Hasta', { opcional: true }) || desde;
   if (hasta < desde) throw new ErrorHttp(400, '"Hasta" no puede ser antes que "desde"');
   res.json({ version: c.VERSION_API, guardias: await c.guardiasPropias(req.cuidadora.id_cuidador, desde, hasta) });
+}));
+
+// 201 = nuevo · 200 = ya lo tenía (el celular lo mandó dos veces).
+cuidadoraRutas.post('/fichajes', c.exigirConsentimiento, envolver(async (req, res) => {
+  res.status(await recibirFichaje(req.cuidadora.id_cuidador, req.body) ? 201 : 200).json({ ok: true });
 }));
 
 cuidadoraRutas.get('/pagos', c.exigirConsentimiento, envolver(async (req, res) => {
@@ -99,6 +107,18 @@ conectorRutas.get('/cuentas', envolver(async (req, res) => {
 }));
 conectorRutas.post('/codigos', envolver(async (req, res) => {
   res.status(201).json(await c.crearCodigo(idCuidador(req.body?.id_cuidador)));
+}));
+
+conectorRutas.get('/fichajes', envolver(async (req, res) => {
+  if (req.query.id_guardia) {
+    const idGuardia = String(req.query.id_guardia);
+    if (!uuidValido.test(idGuardia)) throw new ErrorHttp(400, 'Guardia inválida');
+    return res.json(await listarFichajes({ idGuardia }));
+  }
+  const desde = fecha(req.query.desde, 'Desde');
+  const hasta = fecha(req.query.hasta, 'Hasta', { opcional: true }) || desde;
+  if (hasta < desde || (Date.parse(hasta) - Date.parse(desde)) / 86_400_000 > 62) throw new ErrorHttp(400, 'Elegí hasta dos meses');
+  return res.json(await listarFichajes({ desde, hasta }));
 }));
 
 const accion = (ruta, hacer) => conectorRutas.post(`/cuentas/:id/${ruta}`, envolver(async (req, res) => {

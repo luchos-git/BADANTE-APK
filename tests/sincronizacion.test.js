@@ -150,4 +150,23 @@ describe('Sincronización entre dos celulares', { skip: !hayBase && 'sin base de
     assert.deepEqual(Array.from(deBase64(await B.baseLocal.leerContenido(idFoto))), Array.from(jpeg));
     assert.equal((await B.baseLocal.archivosSinContenido()).length, 0);
   });
+
+  it('un comprobante subido en A se ve en B, no se cambia, y anularlo llega a los dos', async () => {
+    const pdf = aBase64(new TextEncoder().encode('%PDF-1.4 comprobante'));
+    const pago = await A.baseLocal.guardar('pagos', { titular_cuenta: 'Ana', fecha: '2026-12-20', monto: 1000, medio: 'Efectivo', pagado_por: 'Directora Uno' });
+    const id = await A.baseLocal.guardarComprobante({ id_pago: pago.id, nombre: 'c.pdf', a_quien: 'Ana', contenido: pdf, tamanio: 20 });
+    await syncA();
+    assert.equal((await A.baseLocal.contarPendientes()).cantidad, 0);
+    await syncB();
+    const enB = async () => (await B.baseLocal.leerTodo()).comprobantes.find((c) => c.id === id);
+    assert.equal((await enB()).a_quien, 'Ana');
+    assert.equal((await B.baseLocal.leerTodo()).pagos.find((p) => p.id === pago.id).pagado_por, 'Directora Uno');
+    assert.equal((await B.api.api(`/comprobantes/${id}`)).contenido, pdf);
+    await B.baseLocal.anularComprobante(id);
+    await syncB();
+    await syncA();
+    const enA = (await A.baseLocal.leerTodo()).comprobantes.find((c) => c.id === id);
+    assert.ok(enA.anulado_en);
+    assert.equal(enA.nombre, 'c.pdf');
+  });
 });

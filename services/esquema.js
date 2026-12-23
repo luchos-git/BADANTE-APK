@@ -10,12 +10,14 @@ export const TABLAS = {
   tarifas: ['id_paciente', 'id_cuidador', 'tipo_guardia', 'valor_hora_familia', 'porcentaje_cuidadora', 'vigente_desde', 'notas'],
   // Feriados y puentes (se pagan x2). alcance: nacional, CABA o Provincia.
   feriados: ['fecha', 'nombre', 'alcance', 'tipo'],
-  pagos: ['id_cuidador', 'titular_cuenta', 'cuenta_banco', 'fecha', 'monto', 'horas', 'medio', 'concepto', 'cuenta', 'notas', 'periodo_desde', 'periodo_hasta'],
+  pagos: ['id_cuidador', 'titular_cuenta', 'cuenta_banco', 'fecha', 'monto', 'horas', 'medio', 'concepto', 'cuenta', 'notas', 'pagado_por', 'periodo_desde', 'periodo_hasta'],
   guardias: ['id_cuidador', 'id_paciente', 'ingreso', 'salida', 'tipo_guardia', 'estado', 'localidad', 'valor_hora', 'horas', 'notas', 'id_pago',
     'valor_hora_familia', 'porcentaje_cuidadora', 'horas_dobles', 'pago_al_terminar'],
   notas_informe: ['anio', 'mes', 'quincena', 'notas'],
   // CV, foto, antecedentes penales y recomendaciones de cada cuidador/a (solo los datos; los bytes van en archivos_contenido)
   archivos: ['id_cuidador', 'tipo', 'nombre', 'mime', 'tamanio', 'descripcion', 'fecha'],
+  // Comprobantes de pago en PDF (los bytes van en archivos_contenido). Se suben una vez: no se cambian ni se borran, solo se anulan.
+  comprobantes: ['id_pago', 'nombre', 'tamanio', 'subido_en', 'a_quien', 'anulado_en'],
   // Finanzas de la agencia (como una planilla de presupuesto): categorías con tope, gastos sueltos, gastos fijos,
   // compras en cuotas y otros ingresos. Los meses se guardan como 'AAAA-MM'.
   categorias_gasto: ['nombre', 'icono', 'tope_mensual', 'orden'],

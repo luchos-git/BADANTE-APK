@@ -9,7 +9,7 @@ import { dinero, estadoGuardia } from '../services/calculos.js';
 import { aplicarActualizacion, useActualizacion } from '../services/actualizaciones.js';
 
 export default function InicioScreen({ navigation }) {
-  const { pendientes, datos, sync, ahora } = useDatos();
+  const { pendientes, datos, sync, ahora, conCuentas } = useDatos();
   const actualizacion = useActualizacion();
   const activas = datos.guardias.filter((g) => estadoGuardia(g, ahora) === 'activa').length;
 
@@ -40,6 +40,7 @@ export default function InicioScreen({ navigation }) {
       <View style={{ marginTop: 6 }}>
         <Enlace texto="Cuidadores" destino="Cuidadores" />
         <Enlace texto="Pacientes" destino="Pacientes" />
+        {conCuentas ? <Enlace texto="Llegadas" destino="Llegadas" /> : null}
         <Enlace texto="Pagos" destino="Pagos" />
         <Enlace texto="Familias" destino="Familias" />
         <Enlace texto="Finanzas" destino="Finanzas" />

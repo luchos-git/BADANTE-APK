@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS `pagos` (
   `concepto`       VARCHAR(60)   NULL,                 -- Honorarios, viáticos...
   `cuenta`         VARCHAR(80)   NULL,                 -- cuenta de la agencia desde la que se paga
   `notas`          VARCHAR(500)  NULL,
+  `pagado_por`     VARCHAR(80)   NULL,                 -- qué directora hizo el pago (lo ve la cuidadora)
   `periodo_desde`  DATE          NULL,                 -- período que cubre el pago
   `periodo_hasta`  DATE          NULL,
   `actualizado_en` BIGINT UNSIGNED NOT NULL,
@@ -234,6 +235,25 @@ CREATE TABLE IF NOT EXISTS `archivos` (
   KEY `ix_archivos_cuidador` (`id_cuidador`, `tipo`),
   CONSTRAINT `fk_archivo_cuidador` FOREIGN KEY (`id_cuidador`) REFERENCES `cuidadores` (`id`),
   CONSTRAINT `ck_archivo_tamanio` CHECK (`tamanio` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+-- Comprobantes de pago (opcionales, siempre en PDF). Solo los ven las directoras y no se pueden cambiar.
+CREATE TABLE IF NOT EXISTS `comprobantes` (
+  `id`             CHAR(36)      NOT NULL,
+  `id_pago`        CHAR(36)      NOT NULL,
+  `nombre`         VARCHAR(160)  NOT NULL,
+  `tamanio`        INT UNSIGNED  NOT NULL,             -- en bytes
+  `subido_en`      BIGINT UNSIGNED NOT NULL,           -- cuándo se subió (milisegundos)
+  `a_quien`        VARCHAR(120)  NOT NULL,             -- a quién se le pagó, como figuraba al subirlo
+  `anulado_en`     BIGINT UNSIGNED NULL,               -- si se subió por error se anula: nunca se cambia ni se borra
+  `contenido`      MEDIUMBLOB    NOT NULL,             -- siempre PDF
+  `actualizado_en` BIGINT UNSIGNED NOT NULL,
+  `version`        BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  `eliminado`      TINYINT(1)    NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `ix_comprobantes_version` (`version`),
+  KEY `ix_comprobantes_pago` (`id_pago`),
+  CONSTRAINT `fk_comprobante_pago` FOREIGN KEY (`id_pago`) REFERENCES `pagos` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
 -- ---------- Finanzas de la agencia (como una planilla de presupuesto) ----------

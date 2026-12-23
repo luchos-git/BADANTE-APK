@@ -16,7 +16,7 @@ const CINCO_MINUTOS = 5 * 60_000;
 export function DatosProvider({ children }) {
   const [listo, setListo] = useState(false);
   const [errorInicio, setErrorInicio] = useState('');
-  const [todo, setTodo] = useState({ configuracion: [], cuidadores: [], pacientes: [], familiares: [], tarifas: [], feriados: [], pagos: [], guardias: [], notas_informe: [], archivos: [], categorias_gasto: [], gastos: [], gastos_fijos: [], cuotas: [], ingresos: [] });
+  const [todo, setTodo] = useState({ configuracion: [], cuidadores: [], pacientes: [], familiares: [], tarifas: [], feriados: [], pagos: [], guardias: [], notas_informe: [], archivos: [], comprobantes: [], categorias_gasto: [], gastos: [], gastos_fijos: [], cuotas: [], ingresos: [] });
   const [fotos, setFotos] = useState({}); // id del cuidador -> foto lista para mostrar (data:image/...)
   const [config, setConfig] = useState({});
   const [sync, setSync] = useState({ fase: 'inactivo', pendientes: 0 });
@@ -99,6 +99,7 @@ export function DatosProvider({ children }) {
       guardias: activos(todo.guardias).sort((a, b) => (a.ingreso < b.ingreso ? 1 : -1)),
       notas_informe: activos(todo.notas_informe),
       archivos: activos(todo.archivos || []),
+      comprobantes: activos(todo.comprobantes || []).sort((a, b) => a.subido_en - b.subido_en),
       tarifas: activos(todo.tarifas || []).sort((a, b) => (a.vigente_desde < b.vigente_desde ? 1 : -1)),
       feriados: activos(todo.feriados || []).sort((a, b) => (a.fecha < b.fecha ? -1 : 1)),
       // Finanzas de la agencia
@@ -240,17 +241,27 @@ export function DatosProvider({ children }) {
     await despuesDeGuardar();
   }, [despuesDeGuardar]);
 
+  // ---------- comprobantes de pago ----------
+  const guardarComprobante = useCallback(async (datosComprobante) => {
+    await baseLocal.guardarComprobante(datosComprobante);
+    await despuesDeGuardar();
+  }, [despuesDeGuardar]);
+  const anularComprobante = useCallback(async (id) => {
+    await baseLocal.anularComprobante(id);
+    await despuesDeGuardar();
+  }, [despuesDeGuardar]);
+
   // Bytes del archivo: del celular si ya están; si no (se subió desde el otro celular hace un rato), se bajan ahora.
-  const contenidoDe = useCallback(async (archivo) => {
+  const contenidoDe = useCallback(async (archivo, ruta = 'archivos') => {
     const local = await baseLocal.leerContenido(archivo.id);
     if (local) return local;
     if (!api.hayClave()) throw new Error('Este archivo todavía no está en el celular y la app no tiene servidor configurado.');
     try {
-      const r = await api.api(`/archivos/${archivo.id}`);
+      const r = await api.api(`/${ruta}/${archivo.id}`);
       await baseLocal.guardarContenido(archivo.id, r.contenido);
       return r.contenido;
     } catch (error) {
-      throw new Error(error.sinConexion ? 'Este CV todavía no se bajó al celular. Conectate a internet y probá de nuevo.' : error.message);
+      throw new Error(error.sinConexion ? 'Este archivo todavía no se bajó al celular. Conectate a internet y probá de nuevo.' : error.message);
     }
   }, []);
 
@@ -298,7 +309,7 @@ export function DatosProvider({ children }) {
   const valor = {
     listo, errorInicio, datos, config, valorHora, diaCorte, pendientes, ahora, sync, ...ayudas,
     servidor: api.servidorActual(), conServidor: api.hayClave(),
-    guardar, guardarVarios, eliminar, guardarConfig, recargar, guardarCv, guardarDocumento, descargarDocumento, quitarArchivo, contenidoDe,
+    guardar, guardarVarios, eliminar, guardarConfig, recargar, guardarCv, guardarDocumento, descargarDocumento, quitarArchivo, contenidoDe, guardarComprobante, anularComprobante,
     sincronizar: (motivo) => motor.current?.sincronizar(motivo),
     vaciarCelular,
     conCuentas: seguridad.activo, alertas, resolverAlerta, verAlertasDespues,

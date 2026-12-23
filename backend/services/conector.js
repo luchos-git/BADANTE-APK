@@ -14,31 +14,43 @@
 //     NO se mandan diagnóstico, tratamiento, obra social, n° de afiliado ni datos de la familia: son datos de salud
 //     (datos sensibles, art. 2 y 7 Ley 25.326) y quedan solo en la app de las directoras.
 //   - Las directoras pueden cortar el acceso de una cuidadora en cualquier momento (por ejemplo, si deja la agencia).
-//   - Ubicación (GPS): NO está implementada. Cuando se haga, solo al anotar entrada y salida, con permiso aparte y nunca
-//     seguimiento continuo (ver texto/LEEME-CONECTOR-CUIDADORAS.md).
+//   - Ubicación (GPS): solo en el momento de tocar "Llegué" o "Me voy", con permiso aparte que se puede negar. Nunca
+//     seguimiento continuo (ver services/fichajes.js).
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import pool, { transaccion } from '../config/conexion.js';
 import { ErrorHttp } from '../config/utiles.js';
+import { DIAS_UBICACION } from './fichajes.js';
 import { avisar, bloquear, hash, pedidoConInyeccion, textoAlerta } from './seguridad.js';
 
 export const VERSION_API = 1;
 const HORAS_CODIGO = 24;
 const INTENTOS_PIN = 5;
 
-// Versión del aviso de privacidad. Si se cambia el texto, se sube la versión y cada cuidadora lo tiene que aceptar de nuevo.
+// Lo primero que lee la cuidadora: qué hace la app, cómo se usa y qué datos se juntan. "## " es un subtítulo.
+// Si se cambia el texto, se sube la versión y cada cuidadora lo tiene que aceptar de nuevo.
+// BORRADOR: un/a abogado/a lo tiene que revisar antes de usar la app con cuidadoras reales (eso lo resuelve la agencia, no va en el texto).
 export const AVISO_PRIVACIDAD = {
-  version: '2026-12-borrador-2',
+  version: '2026-12-borrador-4',
   texto: [
-    'BORRADOR: revisarlo con un/a abogado/a antes de usar la app con cuidadoras reales.',
-    'Responsable de los datos: la agencia (nombre y contacto en Configuración de la app de directoras).',
-    'Qué datos tuyos usamos: nombre, teléfono, guardias asignadas (día, horario, paciente y lugar) y pagos que recibiste.',
-    'Por seguridad también registramos el modelo y un identificador de tu celular, cuándo usaste la app y los intentos de acceso sospechosos. Si hay uno, tu acceso se pausa y se les avisa a la agencia y a quien mantiene la app.',
-    'Para qué: organizar las guardias y avisarte de tus pagos. No se usan para otra cosa ni se venden ni se ceden a terceros.',
-    'Del paciente vas a ver solo lo necesario para la guardia (nombre, dirección y a quién llamar en una emergencia). Es información confidencial: no la compartas.',
-    'Tus derechos: podés pedir ver, corregir o borrar tus datos (Ley 25.326, art. 14 a 16). Respondemos el pedido de acceso dentro de los 10 días corridos y el de corrección o borrado dentro de los 5 días hábiles.',
-    'Podés retirar este consentimiento cuando quieras desde la app: se corta el acceso desde tu celular.',
-    'La Agencia de Acceso a la Información Pública (AAIP) es el organismo de control de la Ley 25.326 y recibe denuncias por incumplimientos.'
+    '## Para qué sirve la app',
+    'Para que veas tus guardias (día, horario, paciente y dirección), marques cuándo llegás y cuándo te vas, y sepas qué guardias están pagadas y cuáles faltan pagar.',
+    '## Cómo se usa',
+    '1. Al llegar al domicilio, tocá «Llegué».\n2. Al terminar, tocá «Me voy».\n3. La guardia terminada queda con el pago pendiente. Cuando la agencia registra el pago, ves qué día fue, si fue por transferencia o en efectivo y quién lo hizo.',
+    'Si no tenés internet, marcá igual: se guarda en el celular y se manda solo después.',
+    '## Qué datos se juntan',
+    '• Tu nombre y tu teléfono.\n• Tus guardias: día, horario, paciente y localidad.\n• La hora en que tocaste «Llegué» y «Me voy», y dónde estabas en ese momento.\n• Tus pagos: fecha, monto, horas, medio y quién pagó.\n• El modelo y un identificador de tu celular, y cuándo usaste la app, para que nadie más entre con tu cuenta.',
+    `La ubicación se toma solo cuando tocás esos dos botones y si le das permiso. La app no te sigue durante la guardia ni cuando está cerrada. El lugar se borra a los ${DIAS_UBICACION} días; la hora queda. Si no querés darla, podés marcar igual: la agencia ve que falta la ubicación.`,
+    '## Qué va en los informes de la agencia',
+    'Los días y las horas que trabajaste, con qué paciente, en qué localidad, el tipo de guardia, el valor de la hora, el total y los pagos. La ubicación no va en los informes.',
+    '## Quién ve tus datos',
+    'La agencia para la que trabajás, que es la responsable de cuidarlos, y quien mantiene la app. No se venden ni se usan para otra cosa. Otras cuidadoras no los ven.',
+    'Si alguien intenta entrar a tu cuenta o hacer algo raro con ella, la app la pausa y le avisa a la agencia y a quien mantiene la app.',
+    '## Los datos del paciente',
+    'Vas a ver solo lo necesario para la guardia: nombre, dirección y a quién llamar en una emergencia. Es información privada: no la compartas.',
+    '## Qué podés pedir',
+    'Podés pedirle a la agencia ver, corregir o borrar tus datos (Ley 25.326). Tiene 10 días corridos para mostrártelos y 5 días hábiles para corregirlos o borrarlos. Si no responde, podés reclamar en la Agencia de Acceso a la Información Pública (AAIP).',
+    'También podés dejar de usar la app cuando quieras: en Configuración, tocá «Retirar mi consentimiento».'
   ].join('\n\n')
 };
 
@@ -333,24 +345,29 @@ export async function datosPropios(idCuidador) {
   return c;
 }
 
+// Pago de cada guardia: null = todavía no se registró. El comprobante no se manda: eso lo ven solo las directoras.
 // Guardias de la cuidadora, con lo MÍNIMO del paciente (sin datos de salud ni de la familia).
 export async function guardiasPropias(idCuidador, desde, hasta) {
   const [filas] = await pool.query(
     `SELECT g.id, DATE_FORMAT(g.ingreso, '%Y-%m-%d %H:%i') AS ingreso, DATE_FORMAT(g.salida, '%Y-%m-%d %H:%i') AS salida,
             g.tipo_guardia, g.estado, g.horas, g.horas_dobles, g.valor_hora, g.localidad,
             p.nombre_completo AS paciente, p.direccion, p.localidad AS localidad_paciente,
-            p.emergencia_servicio, p.emergencia_telefono
+            p.emergencia_servicio, p.emergencia_telefono,
+            (SELECT f.momento FROM fichajes f WHERE f.id_guardia = g.id AND f.id_cuidador = g.id_cuidador AND f.tipo = 'entrada') AS entrada_real,
+            (SELECT f.momento FROM fichajes f WHERE f.id_guardia = g.id AND f.id_cuidador = g.id_cuidador AND f.tipo = 'salida') AS salida_real,
+            DATE_FORMAT(pa.fecha, '%Y-%m-%d') AS pago_fecha, pa.medio AS pago_medio, pa.pagado_por AS pago_por
        FROM guardias g LEFT JOIN pacientes p ON p.id = g.id_paciente AND p.eliminado = 0
+            LEFT JOIN pagos pa ON pa.id = g.id_pago AND pa.eliminado = 0
       WHERE g.id_cuidador = ? AND g.eliminado = 0 AND g.ingreso >= ? AND g.ingreso < DATE_ADD(?, INTERVAL 1 DAY)
       ORDER BY g.ingreso`,
     [idCuidador, desde, hasta]
   );
-  return filas;
+  return filas.map(({ pago_fecha: dia, pago_medio: medio, pago_por: por, ...g }) => ({ ...g, pago: dia ? { fecha: dia, medio, pagado_por: por } : null }));
 }
 
 export async function pagosPropios(idCuidador) {
   const [filas] = await pool.query(
-    `SELECT id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, monto, horas, medio, concepto,
+    `SELECT id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, monto, horas, medio, concepto, pagado_por,
             DATE_FORMAT(periodo_desde, '%Y-%m-%d') AS periodo_desde, DATE_FORMAT(periodo_hasta, '%Y-%m-%d') AS periodo_hasta
        FROM pagos WHERE id_cuidador = ? AND eliminado = 0 ORDER BY fecha DESC LIMIT 200`,
     [idCuidador]

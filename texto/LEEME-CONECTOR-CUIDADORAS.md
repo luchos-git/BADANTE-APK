@@ -7,7 +7,7 @@ La app de cuidadoras todavía no existe. Ya están hechas la parte del servidor 
 ## Cómo se prende
 
 1. En Render → Environment: `CONECTOR_CUIDADORAS=activo`. Opcional: `ALERTAS_PARA` con el mail que recibe las alertas (vacío = el de `INFORME_PARA`).
-2. Al primer uso el servidor crea solo sus tablas: `cuentas_cuidadoras`, `accesos_cuidadoras`, `consentimientos` y `alertas_seguridad`. Quedan en el servidor y **no** viajan a los celulares.
+2. Al primer uso el servidor crea solo sus tablas: `cuentas_cuidadoras`, `accesos_cuidadoras`, `consentimientos`, `alertas_seguridad` y `fichajes`. Quedan en el servidor y **no** viajan a los celulares.
 
 Mientras esté apagado, las rutas responden 404 y la app de las directoras no muestra nada de cuentas.
 
@@ -68,7 +68,7 @@ Si más adelante la cuidadora necesita la planilla de medicación o signos vital
 
 **Ley 26.844 (Casas Particulares)**: incluye la "asistencia y cuidado no terapéutico de personas". La app solo registra horas y pagos. Que esos datos coincidan con los recibos y con la forma real de contratación (relación de dependencia, monotributo, etc.) lo resuelven la agencia y su contador/a. La app no lo decide.
 
-**Ubicación (GPS), para cuando se haga el fichaje**: la AAIP recomienda que las apps de geolocalización de trabajadores tengan una finalidad clara, se usen solo en horario de trabajo y avisen al trabajador. La justicia laboral también protege la privacidad del celular del trabajador. El plan es tomar la ubicación **solo al anotar entrada y salida**, con un permiso del celular aparte que se puede negar. Nunca seguimiento continuo. El fichaje no está programado todavía.
+**Ubicación (GPS)**: la AAIP recomienda que las apps de geolocalización de trabajadores tengan una finalidad clara, se usen solo en horario de trabajo y avisen al trabajador. La justicia laboral también protege la privacidad del celular del trabajador. La ubicación se toma **solo al tocar «Llegué» o «Me voy»**, con un permiso del celular aparte que se puede negar. Nunca seguimiento continuo. El punto se borra solo a los 90 días (`backend/services/fichajes.js`) y el aviso de privacidad lo explica.
 
 **Nueva ley de datos personales**: hay un proyecto en el Congreso para reemplazar la 25.326 (1751-D-2026), pero todavía no es ley. Lo armado ya va en la línea de lo que pide (mínimo necesario, consentimiento registrado, derecho a retirarlo). Si se aprueba, hay que revisar el aviso.
 
@@ -79,6 +79,6 @@ Si más adelante la cuidadora necesita la planilla de medicación o signos vital
 - Guardar la llave con `expo-secure-store` (borrar el caché no la borra).
 - Ofuscar la APK (R8 y Hermes) y avisar con `POST /alerta` si la firma no es la nuestra.
 - Con `403` y `detalle.bloqueada`, mostrar "Tu acceso está en pausa. Comunicate con la agencia."
-- Fichaje con ubicación al entrar y salir (ruta nueva `POST /api/cuidadora/v1/fichajes`).
+- Fichaje con ubicación al entrar y salir: `POST /api/cuidadora/v1/fichajes` (hecho). Las directoras lo ven en Llegadas y en cada guardia.
 - **Capturas de pantalla bloqueadas en la app de cuidadoras** (pedido de las clientas, 2026-12): con `expo-screen-capture` (`preventScreenCaptureAsync()` al abrir la app). En Android la captura y la grabación salen en negro y en "apps recientes" se ve en blanco. Es nativo: va desde la primera APK de la app de cuidadoras. La app de directoras NO lo lleva.
 - Revisión legal del aviso (ahora también nombra el identificador del celular y las alertas) y definición final de la seguridad con la clienta.

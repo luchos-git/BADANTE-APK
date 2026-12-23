@@ -14,7 +14,8 @@ const DOCUMENTOS = [
   'application/rtf'
 ];
 const IMAGENES = ['image/jpeg', 'image/png'];
-const TIPOS = { documento: DOCUMENTOS, imagen: IMAGENES, todo: [...DOCUMENTOS, ...IMAGENES] };
+const COMPROBANTES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+const TIPOS = { comprobante: COMPROBANTES, documento: DOCUMENTOS, imagen: IMAGENES, todo: [...DOCUMENTOS, ...IMAGENES] };
 
 const leerComoBase64 = async (asset) => {
   if (Platform.OS === 'web') {
@@ -54,6 +55,7 @@ export async function elegirArchivo({ tipos = 'todo' } = {}) {
   const nombre = asset.name || (tipos === 'imagen' ? 'foto.jpg' : 'documento.pdf');
   const mime = tipoDeArchivo(nombre, asset.mimeType);
   if (tipos === 'imagen' && !IMAGENES.includes(mime)) throw new Error('La foto tiene que ser JPG o PNG.');
+  if (tipos === 'comprobante' && !COMPROBANTES.includes(mime)) throw new Error('El comprobante tiene que ser una foto (JPG o PNG) o un PDF.');
   return { nombre, mime, contenido, tamanio };
 }
 

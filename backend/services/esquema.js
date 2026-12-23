@@ -126,6 +126,7 @@ export const TABLAS = {
       concepto: txt(60),
       cuenta: txt(80),
       notas: txt(500),
+      pagado_por: txt(80),
       periodo_desde: (v, n) => fecha(v, n, { opcional: true }),
       periodo_hasta: (v, n) => fecha(v, n, { opcional: true })
     }
@@ -180,6 +181,19 @@ export const TABLAS = {
       tamanio: (v, n) => numero(v ?? 0, n, { min: 0, max: MAX_ARCHIVO, entero: true }),
       descripcion: txt(500),
       fecha: (v, n) => fecha(v, n, { opcional: true })
+    },
+    soloSubida: ['contenido']
+  },
+  // Comprobantes de un pago: siempre PDF. Una vez guardados, lo único que se acepta es anularlos (ver sincronizacion.js).
+  comprobantes: {
+    id: uuid(false),
+    columnas: {
+      id_pago: uuid(false),
+      nombre: txt(160, false),
+      tamanio: (v, n) => numero(v, n, { min: 1, max: MAX_COMPROBANTE, entero: true }),
+      subido_en: (v, n) => Math.min(numero(v, n, { min: 1, entero: true }), Date.now()),
+      a_quien: txt(120, false),
+      anulado_en: num({ min: 1, entero: true }),
     },
     soloSubida: ['contenido']
   },
@@ -242,6 +256,8 @@ export const TIPOS_ARCHIVO = ['cv', 'foto', 'antecedentes', 'recomendacion'];
 // Tamaño máximo de un CV (en bytes). Clever Cloud gratis tiene poco espacio: conviene no subirlo.
 export const MAX_ARCHIVO = (Number(process.env.MAX_ARCHIVO_MB) || 8) * 1024 * 1024;
 
+export const MAX_COMPROBANTE = 3 * 1024 * 1024;
+
 // Pasa el contenido (base64) a bytes y controla que llegó entero.
 export const leerContenido = (fila, limpia) => {
   if (typeof fila.contenido !== 'string' || !fila.contenido) return null;
@@ -284,6 +300,7 @@ export const normalizarFila = (tabla, fila) => {
   }
   if (def.soloSubida && !eliminado) {
     const bytes = leerContenido(fila, limpia);
+    if (bytes && tabla === 'comprobantes' && bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new ErrorHttp(400, 'El comprobante tiene que ser un PDF');
     if (bytes) limpia.contenido = bytes;
   }
   return limpia;

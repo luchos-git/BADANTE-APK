@@ -28,6 +28,8 @@ import DocumentoScreen from './screens/DocumentoScreen';
 import FeriadosScreen from './screens/FeriadosScreen';
 import FinanzasScreen from './screens/FinanzasScreen';
 import CuentasScreen from './screens/CuentasScreen';
+import ComprobanteScreen from './screens/ComprobanteScreen';
+import LlegadasScreen from './screens/LlegadasScreen';
 import AvisoSeguridad from './components/AvisoSeguridad';
 
 const Pila = createNativeStackNavigator();
@@ -81,6 +83,8 @@ function Rutas() {
             <Pila.Screen name="Feriados" component={FeriadosScreen} />
             <Pila.Screen name="Finanzas" component={FinanzasScreen} />
             <Pila.Screen name="Cuentas" component={CuentasScreen} />
+            <Pila.Screen name="Comprobante" component={ComprobanteScreen} />
+            <Pila.Screen name="Llegadas" component={LlegadasScreen} />
       </Pila.Navigator>
       <AvisoSeguridad />
     </NavigationContainer>

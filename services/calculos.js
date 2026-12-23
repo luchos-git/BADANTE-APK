@@ -11,6 +11,9 @@ export const ESTADOS_GUARDIA = ['activa', 'finalizada', 'inconclusa', 'disponibl
 export const GENEROS = ['Femenino', 'Masculino', 'Otro'];
 export const EXPERIENCIAS = ['Menos de 1 año', '+ 1 año', '+ 3 años', '+ 5 años', '+ 10 años'];
 export const ROLES_FAMILIARES = ['Hija', 'Hijo', 'Esposa', 'Esposo', 'Hermana', 'Hermano', 'Nieta', 'Nieto', 'Sobrina', 'Sobrino', 'Otro'];
+// Cómo se le paga a una cuidadora. En la base se guarda el "valor" de siempre.
+export const MEDIOS_CUIDADORA = [{ valor: 'Transf bancaria', texto: 'Transferencia' }, { valor: 'Efectivo', texto: 'Efectivo' }];
+export const textoMedio = (medio) => MEDIOS_CUIDADORA.find((m) => m.valor === medio)?.texto || medio || '';
 export const MEDIOS_PAGO = ['Transf bancaria', 'Efectivo', 'Mercado Pago', 'Otro'];
 
 const dos = (n) => String(n).padStart(2, '0');

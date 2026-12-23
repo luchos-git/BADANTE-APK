@@ -1,38 +1,17 @@
 // explicación del archivo: muestra un documento del cuidador (CV, antecedentes, recomendación) DENTRO de la app,
 // con los botones Descargar (guarda una copia idéntica en el celular) y Compartir / Abrir con…
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
+import Visor from '../components/Visor';
 import { Boton, Fila, Texto, Titulo } from '../components/ui';
 import { colores, letra } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
-import { archivoTemporal, compartirArchivo, tamanioLegible } from '../services/archivos.js';
+import { compartirArchivo, tamanioLegible } from '../services/archivos.js';
 import { htmlVisor } from '../services/visor.js';
 
 const TITULOS = { cv: 'CV', antecedentes: 'Antecedentes penales', recomendacion: 'Recomendación', foto: 'Foto' };
-
-// En el celular: WebView con la página del visor guardada en la memoria temporal. En la web: un iframe.
-function Visor({ html, clave }) {
-  const [uri, setUri] = useState(null);
-  useEffect(() => {
-    if (Platform.OS === 'web' || !html) return;
-    (async () => {
-      try { setUri(await archivoTemporal(`visor-${clave}.html`, html, { base64: false })); } catch { setUri(null); }
-    })();
-  }, [html, clave]);
-  if (!html) return null;
-  if (Platform.OS === 'web') {
-    return React.createElement('iframe', { srcDoc: html, title: 'documento', style: { flex: 1, width: '100%', height: '100%', border: 0, background: '#E9EFE9', borderRadius: 10 } });
-  }
-  if (!uri) return <ActivityIndicator color={colores.acento} style={{ marginTop: 30 }} />;
-  // eslint-disable-next-line global-require
-  const { WebView } = require('react-native-webview');
-  return (
-    <WebView source={{ uri }} originWhitelist={['*']} allowFileAccess allowFileAccessFromFileURLs allowUniversalAccessFromFileURLs
-      javaScriptEnabled setBuiltInZoomControls setDisplayZoomControls={false} style={{ flex: 1, borderRadius: 10, backgroundColor: '#E9EFE9' }} />
-  );
-}
 
 export default function DocumentoScreen({ navigation, route }) {
   const { archivoPorId, nombreCuidador, contenidoDe, descargarDocumento } = useDatos();

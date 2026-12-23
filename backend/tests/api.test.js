@@ -19,6 +19,7 @@ process.env.LIMITE_INGRESOS = '1000';
 process.env.LIMITE_PEDIDOS = '5000';
 const { default: app } = await import('../index.js');
 const { default: pool } = await import('../config/conexion.js');
+const { borrarUbicacionesViejas } = await import('../services/fichajes.js');
 
 let servidor;
 let base;
@@ -403,6 +404,82 @@ describe('App de cuidadoras: cuentas, celulares y seguridad', () => {
     assert.equal(g.paciente, 'Paciente Conector');
     assert.equal(g.direccion, 'Calle 123');
     for (const oculto of ['condicion_tratamiento', 'obra_social', 'valor_hora_familia']) assert.equal(g[oculto], undefined);
+  });
+
+  it('fichajes: recibe "Llegué" una sola vez, solo en guardias propias, y las directoras ven hora y lugar', async () => {
+    assert.deepEqual((await pedir('GET', '/yo')).datos.funciones, ['fichajes']);
+    const f = { id: id(), id_guardia: suya.id, tipo: 'entrada', momento: Date.now() - 60_000, ubicacion: 'ok', latitud: -34.508123, longitud: -58.492111, precision_m: 14.6, simulada: false };
+    const mandar = (x) => pedir('POST', '/fichajes', { ...f, ...x });
+    // El mismo fichaje dos veces a la vez, y después otra vez: queda uno.
+    assert.deepEqual((await Promise.all([mandar(), mandar()])).map((r) => r.estado).sort(), [200, 201]);
+    assert.equal((await mandar()).estado, 200);
+    assert.equal((await mandar({ id: id() })).estado, 409);                          // ya había una llegada
+    assert.equal((await mandar({ id: id(), id_guardia: ajena.id })).estado, 409);    // guardia de otra
+    for (const malo of [{ tipo: 'otro' }, { momento: 'ayer' }, { momento: Date.now() - 90 * 86_400_000 }, { momento: Date.now() + 3 * 86_400_000 }, { ubicacion: 'casa' }, { latitud: 200 }, { latitud: null }, { id: 'x' }, { id_guardia: ['x'] }]) {
+      assert.equal((await mandar({ id: id(), tipo: 'salida', ...malo })).estado, 400, JSON.stringify(malo));
+    }
+    assert.equal((await mandar({ id: id(), tipo: 'salida', ubicacion: 'sin-permiso' })).estado, 201); // sin permiso no se guarda el punto
+
+    const r = await llamar('GET', '/conector/fichajes?desde=2027-01-10');
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    assert.deepEqual(r.datos.con_app, [cuidadora.id]);
+    const [entrada, salida] = ['entrada', 'salida'].map((t) => r.datos.fichajes.find((x) => x.id_guardia === suya.id && x.tipo === t));
+    assert.equal(r.datos.fichajes.length, 2);
+    assert.deepEqual([entrada.momento, entrada.latitud, entrada.longitud, entrada.precision_m, entrada.simulada], [f.momento, -34.50812, -58.49211, 15, false]);
+    assert.ok(entrada.recibido >= f.momento);
+    assert.deepEqual([salida.ubicacion, salida.latitud, salida.longitud], ['sin-permiso', null, null]);
+    assert.equal((await llamar('GET', `/conector/fichajes?id_guardia=${suya.id}`)).datos.fichajes.length, 2);
+    assert.equal((await llamar('GET', '/conector/fichajes?desde=2027-01-11')).datos.fichajes.length, 0);
+    assert.equal((await llamar('GET', '/conector/fichajes?desde=2027-01-01&hasta=2027-12-31')).estado, 400);
+    assert.equal((await llamar('GET', '/conector/fichajes?desde=2027-01-10', null, false)).estado, 401);
+    const propias = (await pedir('GET', '/guardias?desde=2027-01-01&hasta=2027-01-31')).datos.guardias;
+    assert.equal(propias[0].entrada_real, f.momento);
+
+    // A los 90 días se borra el lugar y queda la hora.
+    assert.equal(await borrarUbicacionesViejas(Date.now() + 80 * 86_400_000), 0);
+    assert.equal(await borrarUbicacionesViejas(Date.now() + 91 * 86_400_000), 1);
+    const viejo = (await llamar('GET', `/conector/fichajes?id_guardia=${suya.id}`)).datos.fichajes.find((x) => x.tipo === 'entrada');
+    assert.deepEqual([viejo.ubicacion, viejo.latitud, viejo.longitud, viejo.momento], ['borrada', null, null, f.momento]);
+  });
+
+  it('pago y comprobante: la cuidadora ve día, medio y quién pagó; el comprobante es solo de las directoras y no se puede cambiar', async () => {
+    const pagoEnApp = async () => (await pedir('GET', '/guardias?desde=2027-01-01&hasta=2027-01-31')).datos.guardias[0];
+    assert.equal((await pagoEnApp()).pago, null);
+    const pago = { id: id(), id_cuidador: cuidadora.id, titular_cuenta: 'Cuidadora Conector', fecha: '2027-01-12', monto: 42000, medio: 'Efectivo', pagado_por: 'Directora Uno', actualizado_en: Date.now() };
+    const pdf = Buffer.from('%PDF-1.4 prueba');
+    const c = { id: id(), id_pago: pago.id, nombre: 'recibo.pdf', tamanio: pdf.length, subido_en: Date.now(), a_quien: 'Cuidadora Conector', contenido: pdf.toString('base64'), actualizado_en: Date.now() };
+    const subir = (cambios) => llamar('POST', '/sync', { desde: 0, cambios });
+    const malo = await subir({ pagos: [pago], comprobantes: [{ ...c, contenido: Buffer.from('una foto').toString('base64') }] });
+    assert.equal(malo.datos.rechazados.length, 1, JSON.stringify(malo.datos.rechazados)); // tiene que ser un PDF
+    assert.equal((await subir({ comprobantes: [{ ...c, contenido: undefined }] })).datos.rechazados.length, 1);
+    const r = await subir({ guardias: [{ ...suya, id_pago: pago.id, actualizado_en: Date.now() }], comprobantes: [c] });
+    assert.deepEqual(r.datos.rechazados, []);
+    assert.equal(r.datos.cambios.comprobantes.find((x) => x.id === c.id).contenido, undefined); // los bytes se piden aparte
+
+    // Un celular con la app sin actualizar vuelve a mandar el pago sin "quién pagó": no se pierde.
+    const { pagado_por: _, ...sinQuien } = pago;
+    await subir({ pagos: [{ ...sinQuien, notas: 'x', actualizado_en: Date.now() + 1 }] });
+
+    const g = await pagoEnApp();
+    assert.deepEqual(g.pago, { fecha: '2027-01-12', medio: 'Efectivo', pagado_por: 'Directora Uno' });
+    const pagos = (await pedir('GET', '/pagos')).datos.pagos;
+    assert.equal(pagos.find((x) => x.id === pago.id).pagado_por, 'Directora Uno');
+    assert.equal(/recibo\.pdf|comprobante/i.test(JSON.stringify([g, pagos])), false);
+    assert.equal((await llamar('GET', `/comprobantes/${c.id}`, null, false)).estado, 401);
+
+    // Ni cambiarlo ni borrarlo: solo anularlo, y una anulación no se deshace.
+    const leer = async () => (await llamar('GET', '/datos/comprobantes')).datos.find?.((x) => x.id === c.id) ?? (await pool.query('SELECT * FROM comprobantes WHERE id = ?', [c.id]))[0][0];
+    const otro = { ...c, nombre: 'otro.pdf', a_quien: 'Otra persona', subido_en: 5, contenido: Buffer.from('%PDF-1.4 cambiado').toString('base64') };
+    await subir({ comprobantes: [{ ...otro, eliminado: 1, actualizado_en: Date.now() + 10 }] });
+    let guardado = await leer();
+    assert.deepEqual([guardado.nombre, guardado.a_quien, Number(guardado.subido_en), guardado.anulado_en], ['recibo.pdf', 'Cuidadora Conector', c.subido_en, null]);
+    assert.equal((await pool.query('SELECT eliminado FROM comprobantes WHERE id = ?', [c.id]))[0][0].eliminado, 0);
+    const anulado = Date.now();
+    await subir({ comprobantes: [{ ...c, contenido: undefined, anulado_en: anulado, actualizado_en: Date.now() + 20 }] });
+    await subir({ comprobantes: [{ ...c, contenido: undefined, anulado_en: null, actualizado_en: Date.now() + 30 }] });
+    guardado = await leer();
+    assert.equal(Number(guardado.anulado_en), anulado);
+    assert.equal((await llamar('GET', `/comprobantes/${c.id}`)).datos.contenido, c.contenido);
   });
 
   it('al reinstalar reconoce el celular y vuelve a entrar con el PIN; la sesión anterior se cierra', async () => {

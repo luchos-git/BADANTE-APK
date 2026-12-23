@@ -15,7 +15,8 @@ const SECCIONES = [
   ['Familias', 'Familias'],
   ['Informes', 'Informes'],
   ['Finanzas (plata de la agencia)', 'Finanzas'],
-  ['Cuentas de cuidadoras', 'Cuentas'], // solo si la app de cuidadoras está prendida en el servidor
+  ['Llegadas de cuidadoras', 'Llegadas'], // esta y la siguiente, solo si la app de cuidadoras está prendida en el servidor
+  ['Cuentas de cuidadoras', 'Cuentas'],
   ['Configuración', 'Configuracion']
 ];
 
@@ -89,7 +90,7 @@ export default function Pantalla({ children, scroll = true, alRefrescar }) {
         <Pressable style={estilos.fondoMenu} onPress={() => setMenu(false)}>
           <Pressable style={estilos.menu} onPress={() => {}}>
             <Text style={[estilos.marca, { color: colores.sobreOscuro, marginBottom: 16 }]}>Menú</Text>
-            {SECCIONES.filter(([, destino]) => destino !== 'Cuentas' || conCuentas).map(([texto, destino]) => (
+            {SECCIONES.filter(([, destino]) => !['Cuentas', 'Llegadas'].includes(destino) || conCuentas).map(([texto, destino]) => (
               <TouchableOpacity key={destino} onPress={() => ir(destino)} style={estilos.itemMenu}>
                 <Text style={estilos.itemMenuTexto}>{texto}</Text>
               </TouchableOpacity>

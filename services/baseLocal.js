@@ -16,15 +16,22 @@ export async function abrirBase(conexion) {
     base = await SQLite.openDatabaseAsync('badante.db');
     await base.execAsync('PRAGMA journal_mode = WAL;');
   }
+  const antes = new Set((await base.getAllAsync("SELECT name FROM sqlite_master WHERE type = 'table'")).map((t) => t.name));
+  let hayNuevo = antes.has('meta') && ORDEN_TABLAS.some((t) => !antes.has(t));
   for (const sentencia of sqlCrearTablas()) await base.execAsync(sentencia);
   // Columnas nuevas: si una actualización de la app (eas update) agrega columnas, se suman a la base del celular
   // sin borrar nada. Así no hace falta reinstalar la APK ni perder lo cargado.
   for (const tabla of ORDEN_TABLAS) {
     const existentes = new Set((await base.getAllAsync(`PRAGMA table_info(${tabla})`)).map((c) => c.name));
     for (const c of TABLAS[tabla]) {
-      if (!existentes.has(c)) await base.execAsync(`ALTER TABLE ${tabla} ADD COLUMN ${c}`);
+      if (existentes.has(c)) continue;
+      await base.execAsync(`ALTER TABLE ${tabla} ADD COLUMN ${c}`);
+      hayNuevo = true;
     }
   }
+  // Si la app sumó tablas o columnas, la próxima sincronización baja todo de nuevo: otro celular ya pudo haber cargado esos datos
+  // cuando este todavía no los conocía. Lo que está sin enviar no se toca.
+  if (hayNuevo) await escribirMeta('version', 0);
   // Valores iniciales de configuración (con actualizado_en = 0: cualquier valor del servidor les gana).
   for (const [id, valor] of Object.entries(CONFIG_INICIAL)) {
     await base.runAsync('INSERT OR IGNORE INTO configuracion (id, valor, actualizado_en) VALUES (?, ?, 0)', [id, valor]);
@@ -133,6 +140,15 @@ export async function guardarArchivo({ id_cuidador, tipo, nombre, mime, contenid
   return id;
 }
 
+// Comprobante de un pago: se guarda una sola vez. No hay función para cambiarlo ni borrarlo; si estaba mal, se anula y se sube otro.
+export async function guardarComprobante({ id_pago, nombre, a_quien, contenido, tamanio }) {
+  const id = nuevoId();
+  await guardarContenido(id, contenido);
+  await guardar('comprobantes', { id, id_pago, nombre, a_quien, tamanio, subido_en: Date.now() });
+  return id;
+}
+export const anularComprobante = (id) => guardar('comprobantes', { id, anulado_en: Date.now() });
+
 export async function quitarArchivo(id) {
   await eliminar('archivos', id);
   await borrarContenido(id);
@@ -178,7 +194,7 @@ export async function lotePendiente(maximo = 300) {
     const fila = await db().getFirstAsync(`SELECT * FROM ${p.tabla} WHERE id = ?`, [p.id]);
     if (!fila) continue;
     const { version, ...sinVersion } = fila;
-    if (p.tabla === 'archivos' && !fila.eliminado) {
+    if (['archivos', 'comprobantes'].includes(p.tabla) && !fila.eliminado) {
       const contenido = await leerContenido(p.id);
       if (contenido) {
         if (conBytes >= ARCHIVOS_POR_VIAJE) { hayMas = true; continue; }

@@ -24,20 +24,43 @@ const siguienteVersion = async (conexion) => {
   return Number(r.insertId);
 };
 
-const guardarFila = async (conexion, tabla, fila) => {
+// Un comprobante ya guardado no se cambia ni se borra. Lo único que se acepta es anularlo, una sola vez.
+const soloAnular = async (conexion, fila) => {
+  const guardada = await leerFila(conexion, 'comprobantes', fila.id);
+  const anular = !guardada.anulado_en && fila.anulado_en;
+  return {
+    ...guardada, eliminado: 0, actualizado_en: fila.actualizado_en,
+    ...(anular ? { anulado_en: fila.anulado_en } : {})
+  };
+};
+
+const guardarFila = async (conexion, tabla, recibida) => {
+  let fila = recibida;
   const [[actual]] = await conexion.query(`SELECT actualizado_en FROM \`${tabla}\` WHERE id = ? FOR UPDATE`, [fila.id]);
   if (actual && Number(actual.actualizado_en) > fila.actualizado_en) {
     return { estado: 'rechazado', motivo: 'En el servidor hay un cambio más nuevo de este registro' };
   }
+  if (tabla === 'comprobantes') {
+    if (actual) fila = await soloAnular(conexion, fila);
+    else if (!fila.contenido) return { estado: 'rechazado', motivo: 'El comprobante llegó sin el archivo' };
+  }
   // Cómo estaba antes, para el registro de movimientos (si se borra algo, ahí quedan todos sus datos).
   const antes = actual ? await leerFila(conexion, tabla, fila.id) : null;
   const version = await siguienteVersion(conexion);
+  if (tabla === 'comprobantes' && actual) {
+    await conexion.query('UPDATE comprobantes SET anulado_en = ?, actualizado_en = ?, eliminado = 0, version = ? WHERE id = ?',
+      [fila.anulado_en, fila.actualizado_en, version, fila.id]);
+    await registrar(conexion, tabla, antes, await leerFila(conexion, tabla, fila.id));
+    return { estado: 'aplicado', version };
+  }
   const columnas = ['id', ...Object.keys(TABLAS[tabla].columnas), ...(fila.contenido ? ['contenido'] : []), 'actualizado_en', 'eliminado', 'version'];
   const valores = columnas.map((c) => (c === 'version' ? version : fila[c]));
   // El contenido de un archivo no cambia nunca: si ya está guardado, se deja el que hay.
   const actualizar = columnas.filter((c) => c !== 'id')
     .map((c) => {
       if (c === 'contenido') return '`contenido` = COALESCE(`contenido`, VALUES(`contenido`))';
+      // Un celular con la app sin actualizar no manda este dato: no se pisa.
+      if (c === 'pagado_por') return '`pagado_por` = COALESCE(VALUES(`pagado_por`), `pagado_por`)';
       // el tamaño tiene que seguir coincidiendo con los bytes guardados
       if (tabla === 'archivos' && c === 'tamanio') return '`tamanio` = IF(`contenido` IS NULL, VALUES(`tamanio`), `tamanio`)';
       return `\`${c}\` = VALUES(\`${c}\`)`;

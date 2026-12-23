@@ -1,14 +1,18 @@
 // explicación del archivo: cargar o editar una guardia: quién, con qué paciente, desde/hasta, forma de guardia, dónde y la tarifa del caso
 // (lo que paga la familia por hora y el % que cobra la cuidadora). Las horas en feriado se cuentan x2.
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Text } from '../components/TextoBase';
 import Pantalla from '../components/Pantalla';
+import LlegadaYSalida from '../components/LlegadaYSalida';
+import PagoDeGuardia from '../components/PagoDeGuardia';
 import SelectorFechaHora from '../components/SelectorFechaHora';
 import { Boton, Campo, EtiquetaEstado, Fila, ModalConfirmar, Selector, Tarjeta, Texto, Titulo } from '../components/ui';
 import { colores } from '../components/tema';
 import { useDatos } from '../context/DatosContext';
 import { aTexto, desgloseHoras, dinero, estadoGuardia, fechaLarga, feriadosDeGuardia, horasEnFeriado, horasEntre, hoy, leerNumero, numeroCorto, redondear, tarifaPara, valorHoraCuidadora } from '../services/calculos.js';
+import { leerLlegadasDeGuardia } from '../services/llegadas.js';
 
 const MAX_HORAS = 7 * 24;   // más de una semana seguida es un error de fecha seguro
 // Tipo de guardia: sirve para reconocerla y, si el paciente tiene una tarifa distinta para ese tipo, para elegir la tarifa.
@@ -22,7 +26,7 @@ const TIPOS = [
 const tipoSegunHoras = (h) => (h >= 23 ? '24 horas' : h >= 11 ? '12 horas' : 'por horas');
 
 export default function GuardiaScreen({ navigation, route }) {
-  const { datos, guardar, eliminar, localidades, ahora, jurisdiccionDe } = useDatos();
+  const { datos, guardar, eliminar, localidades, ahora, jurisdiccionDe, conCuentas } = useDatos();
   const existente = route.params?.id ? datos.guardias.find((g) => g.id === route.params.id) : null;
   const paciente0 = datos.pacientes.find((p) => p.id === (existente?.id_paciente || route.params?.id_paciente));
   const cuidador0 = datos.cuidadores.find((c) => c.id === (existente?.id_cuidador || route.params?.id_cuidador || paciente0?.id_cuidador));
@@ -48,6 +52,12 @@ export default function GuardiaScreen({ navigation, route }) {
   const [confirmar, setConfirmar] = useState(false);
   const [confirmarLarga, setConfirmarLarga] = useState(false);
   const [tipoElegido, setTipoElegido] = useState(Boolean(existente));
+  // Lo que marcó la cuidadora en su app. Si no hay internet no se muestra nada: se puede ver después en Llegadas.
+  const [llegadas, setLlegadas] = useState(null);
+  const idExistente = existente?.id;
+  useFocusEffect(useCallback(() => {
+    if (conCuentas && idExistente) leerLlegadasDeGuardia(idExistente).then(setLlegadas, () => {});
+  }, [conCuentas, idExistente]));
   if (route.params?.id && !existente) return <Pantalla><Titulo>Guardia</Titulo><Texto>Esta guardia ya no existe.</Texto></Pantalla>;
 
   const cambiar = (campo) => (valor) => setG((x) => {
@@ -69,7 +79,6 @@ export default function GuardiaScreen({ navigation, route }) {
     return nuevo;
   });
   const horas = g.salida ? horasEntre(g.ingreso, g.salida) : 0;
-  const pago = g.id_pago ? datos.pagos.find((p) => p.id === g.id_pago) : null;
 
   // ---------- tarifa ----------
   const tarifa = tarifaPara(datos.tarifas, { id_paciente: g.id_paciente, id_cuidador: g.id_cuidador, tipo_guardia: g.tipo_guardia, fecha: g.ingreso });
@@ -98,7 +107,8 @@ export default function GuardiaScreen({ navigation, route }) {
     }
     // Más de 48 horas seguidas es raro: se pide confirmar por si se eligió mal una fecha.
     if (horas > 48 && !confirmada) { setConfirmarLarga(true); return; }
-    const filas = [{ ...g, valor_hora: vh, valor_hora_familia: vieja ? null : vf, porcentaje_cuidadora: vieja ? null : pc, estado: g.estado === 'inconclusa' ? 'inconclusa' : 'disponible' }];
+    // id_pago sale de lo guardado: pudo cambiar en la pantalla del pago mientras esta quedó abierta.
+    const filas = [{ ...g, id_pago: existente?.id_pago ?? null, valor_hora: vh, valor_hora_familia: vieja ? null : vf, porcentaje_cuidadora: vieja ? null : pc, estado: g.estado === 'inconclusa' ? 'inconclusa' : 'disponible' }];
     await guardar('guardias', filas[0]);
     if (guardarComoTarifa && g.id_paciente && !vieja) {
       await guardar('tarifas', { id_paciente: g.id_paciente, id_cuidador: null, tipo_guardia: null, valor_hora_familia: vf, porcentaje_cuidadora: pc, vigente_desde: String(g.ingreso).slice(0, 10) || hoy(ahora) });
@@ -109,6 +119,12 @@ export default function GuardiaScreen({ navigation, route }) {
   return (
     <Pantalla>
       <Titulo>{existente ? 'Guardia' : 'Nueva guardia'}</Titulo>
+      {existente && (llegadas?.fichajes.length || llegadas?.con_app.includes(existente.id_cuidador)) ? (
+        <Tarjeta>
+          <Texto negrita>Lo que marcó en su app</Texto>
+          <LlegadaYSalida guardia={existente} paciente={paciente0} respuesta={llegadas} ahora={ahora} />
+        </Tarjeta>
+      ) : null}
       <Tarjeta>
         <Selector etiqueta="Cuidador/a:" valor={g.id_cuidador} opciones={datos.cuidadores.map((c) => ({ valor: c.id, texto: c.nombre_completo }))} alCambiar={cambiar('id_cuidador')} />
         <Selector etiqueta="Paciente:" valor={g.id_paciente} opciones={datos.pacientes.map((p) => ({ valor: p.id, texto: p.nombre_completo }))} alCambiar={cambiar('id_paciente')} />
@@ -152,8 +168,8 @@ export default function GuardiaScreen({ navigation, route }) {
           {vh !== null && horas > 0 ? <Texto chico>{numeroCorto(horas)} hs{dobles > 0 ? ` + ${numeroCorto(dobles)} hs x2` : ''} × {dinero(vh)} la hora</Texto> : null}
           {vf !== null && !vieja ? <Texto chico>Paga la familia: {dinero(redondear(pagables * vf))}</Texto> : null}
           {!g.salida ? <Texto chico>Sin salida cargada: las horas se cuentan cuando se cargue.</Texto> : null}
-          {pago ? <Text style={{ color: colores.azul, marginTop: 4 }} onPress={() => navigation.navigate('Pago', { id: pago.id })}>Pagada el {fechaLarga(pago.fecha)} ({dinero(pago.monto)}). Ver pago</Text> : g.id_pago ? null : <Texto chico>Todavía sin pagar</Texto>}
         </View>
+        {existente ? <PagoDeGuardia guardia={existente} estilo={{ marginTop: 0, marginBottom: 10 }} /> : null}
         <Text onPress={() => cambiar('pago_al_terminar')(Number(g.pago_al_terminar) ? 0 : 1)} style={{ color: colores.acento, marginBottom: 10 }}>
           {Number(g.pago_al_terminar) ? '☑' : '☐'} Se paga apenas termina (no espera el cierre de la semana; por ejemplo, un día en un hospital)
         </Text>
@@ -168,7 +184,7 @@ export default function GuardiaScreen({ navigation, route }) {
         mensaje={`Esta guardia dura ${numeroCorto(horas)} horas seguidas (${fechaLarga(g.ingreso)} a ${fechaLarga(g.salida)}). ¿Está bien?`}
         textoSi="Sí, guardar" alCerrar={() => setConfirmarLarga(false)}
         alConfirmar={() => { setConfirmarLarga(false); guardarGuardia(true); }} />
-      <ModalConfirmar visible={confirmar} titulo="Eliminar guardia" mensaje={g.id_pago ? 'Esta guardia ya está pagada. Si la borrás, el pago queda igual.' : '¿Seguro?'}
+      <ModalConfirmar visible={confirmar} titulo="Eliminar guardia" mensaje={existente?.id_pago ? 'Esta guardia ya está pagada. Si la borrás, el pago queda igual.' : '¿Seguro?'}
         textoSi="Eliminar" alCerrar={() => setConfirmar(false)}
         alConfirmar={async () => { setConfirmar(false); await eliminar('guardias', existente.id); navigation.goBack(); }} />
     </Pantalla>
